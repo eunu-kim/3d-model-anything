@@ -1,43 +1,475 @@
 {
-  "_doc": "Contract 071 room names. Cases 1-7, 9 (+10 bad id). Case 8 is a tsc case. Runner: room-names.test.ts",
-  "cases": [
-    { "id": 1, "walls": [{ "name": "east", "openings": [
-        { "id": "left", "kind": "rect", "u0": 0.5, "u1": 1.4, "v0": 0, "v1": 2.1, "casing": true },
-        { "id": "right", "kind": "rect", "u0": 2.5, "u1": 3.4, "v0": 0, "v1": 2.1, "casing": true }] }],
-      "expect": { "names": ["casing-left", "casing-right"], "problems": 0 } },
-    { "id": 2, "walls": [
-        { "name": "east", "openings": [{ "id": "bay", "kind": "rect", "u0": 1, "u1": 2, "v0": 0.9, "v1": 2.0, "casing": true }] },
-        { "name": "south", "openings": [{ "id": "bay", "kind": "rect", "u0": 1, "u1": 2, "v0": 0.9, "v1": 2.0, "casing": true }] }],
-      "expect": { "problems": 0 } },
-    { "id": 3, "walls": [{ "name": "east", "openings": [
-        { "id": "a", "kind": "arch", "u0": 0.5, "u1": 1.5, "v0": 0.8, "spring": 2.4 },
-        { "id": "b", "kind": "arch", "u0": 2.5, "u1": 3.5, "v0": 0.8, "spring": 2.4 }] }],
-      "expect": { "names": ["window-a", "window-b"], "problems": 0 } },
-    { "id": 4, "walls": [{ "name": "east", "openings": [
-        { "id": "bay", "kind": "rect", "u0": 0.5, "u1": 1.5, "v0": 0.9, "v1": 2.0, "casing": true },
-        { "id": "bay", "kind": "rect", "u0": 2.5, "u1": 3.5, "v0": 0.9, "v1": 2.0, "casing": true }] }],
-      "expect": { "problems": 1, "lines": ["1 room name problem",
-        "duplicate id 'bay' under wall-east: rect (u 0.50–1.50, v 0.90–2.00), rect (u 2.50–3.50, v 0.90–2.00)"] } },
-    { "id": 5, "walls": [{ "name": "east", "openings": [
-        { "id": "w", "kind": "rect", "u0": 1, "u1": 2, "v0": 0.3, "v1": 1.0, "casing": true },
-        { "id": "w", "kind": "rect", "u0": 1, "u1": 2, "v0": 1.4, "v1": 2.2, "casing": true }] }],
-      "expect": { "problems": 1, "contains": ["v 0.30–1.00", "v 1.40–2.20"] } },
-    { "id": 6, "walls": [
-        { "name": "east", "openings": [
-          { "id": "bay", "kind": "rect", "u0": 0.5, "u1": 1.5, "v0": 0.9, "v1": 2.0, "casing": true },
-          { "id": "bay", "kind": "rect", "u0": 2.5, "u1": 3.5, "v0": 0.9, "v1": 2.0, "casing": true }] },
-        { "name": "south", "openings": [
-          { "id": "a", "kind": "arch", "u0": 0.5, "u1": 1.5, "v0": 0.8, "spring": 2.4 },
-          { "id": "a", "kind": "arch", "u0": 2.5, "u1": 3.5, "v0": 0.8, "spring": 2.4 }] }],
-      "extras": [{ "parent": "furniture", "names": ["shelf", "shelf"] }],
-      "expect": { "problems": 3, "contains": ["wall-east", "arch (u 0.50–1.50, v 0.80–2.40)", "duplicate sibling 'shelf' x2 under 'furniture'"] } },
-    { "id": 7, "extras": [{ "parent": "furniture", "names": [
-        "p0","p0","p1","p1","p2","p2","p3","p3","p4","p4","p5","p5","p6","p6","p7","p7","p8","p8","p9","p9"] }],
-      "expect": { "problems": 10, "lineCount": 8, "first": "10 room name problems", "last": "… and 4 more" } },
-    { "id": 9, "extras": [{ "parent": "furniture", "names": ["shelf", "shelf"] }],
-      "expect": { "problems": 1, "lines": ["1 room name problem", "duplicate sibling 'shelf' x2 under 'furniture'"] } },
-    { "id": 10, "walls": [{ "name": "east", "openings": [
-        { "id": "Bay 1", "kind": "rect", "u0": 1, "u1": 2, "v0": 0, "v1": 2.1, "casing": true }] }],
-      "expect": { "problems": 1, "contains": ["bad id 'Bay 1' on wall east"] } }
-  ]
+ "_doc": "Contract 071 room names. Cases 1-7, 9 (+10 bad id). Case 8 is a tsc case. Runner: room-names.test.ts",
+ "cases": [
+  {
+   "id": 1,
+   "walls": [
+    {
+     "name": "east",
+     "openings": [
+      {
+       "id": "left",
+       "kind": "rect",
+       "u0": 0.5,
+       "u1": 1.4,
+       "v0": 0,
+       "v1": 2.1,
+       "casing": true
+      },
+      {
+       "id": "right",
+       "kind": "rect",
+       "u0": 2.5,
+       "u1": 3.4,
+       "v0": 0,
+       "v1": 2.1,
+       "casing": true
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "names": [
+     "casing-left",
+     "casing-right"
+    ],
+    "problems": 0
+   }
+  },
+  {
+   "id": 2,
+   "walls": [
+    {
+     "name": "east",
+     "openings": [
+      {
+       "id": "bay",
+       "kind": "rect",
+       "u0": 1,
+       "u1": 2,
+       "v0": 0.9,
+       "v1": 2.0,
+       "casing": true
+      }
+     ]
+    },
+    {
+     "name": "south",
+     "openings": [
+      {
+       "id": "bay",
+       "kind": "rect",
+       "u0": 1,
+       "u1": 2,
+       "v0": 0.9,
+       "v1": 2.0,
+       "casing": true
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "problems": 0
+   }
+  },
+  {
+   "id": 3,
+   "walls": [
+    {
+     "name": "east",
+     "openings": [
+      {
+       "id": "a",
+       "kind": "arch",
+       "u0": 0.5,
+       "u1": 1.5,
+       "v0": 0.8,
+       "spring": 2.4
+      },
+      {
+       "id": "b",
+       "kind": "arch",
+       "u0": 2.5,
+       "u1": 3.5,
+       "v0": 0.8,
+       "spring": 2.4
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "names": [
+     "window-a",
+     "window-b"
+    ],
+    "problems": 0
+   }
+  },
+  {
+   "id": 4,
+   "walls": [
+    {
+     "name": "east",
+     "openings": [
+      {
+       "id": "bay",
+       "kind": "rect",
+       "u0": 0.5,
+       "u1": 1.5,
+       "v0": 0.9,
+       "v1": 2.0,
+       "casing": true
+      },
+      {
+       "id": "bay",
+       "kind": "rect",
+       "u0": 2.5,
+       "u1": 3.5,
+       "v0": 0.9,
+       "v1": 2.0,
+       "casing": true
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "problems": 1,
+    "lines": [
+     "1 room name problem",
+     "duplicate id 'bay' under wall-east: rect (u 0.50–1.50, v 0.90–2.00), rect (u 2.50–3.50, v 0.90–2.00)"
+    ]
+   }
+  },
+  {
+   "id": 5,
+   "walls": [
+    {
+     "name": "east",
+     "openings": [
+      {
+       "id": "w",
+       "kind": "rect",
+       "u0": 1,
+       "u1": 2,
+       "v0": 0.3,
+       "v1": 1.0,
+       "casing": true
+      },
+      {
+       "id": "w",
+       "kind": "rect",
+       "u0": 1,
+       "u1": 2,
+       "v0": 1.4,
+       "v1": 2.2,
+       "casing": true
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "problems": 1,
+    "contains": [
+     "v 0.30–1.00",
+     "v 1.40–2.20"
+    ]
+   }
+  },
+  {
+   "id": 6,
+   "walls": [
+    {
+     "name": "east",
+     "openings": [
+      {
+       "id": "bay",
+       "kind": "rect",
+       "u0": 0.5,
+       "u1": 1.5,
+       "v0": 0.9,
+       "v1": 2.0,
+       "casing": true
+      },
+      {
+       "id": "bay",
+       "kind": "rect",
+       "u0": 2.5,
+       "u1": 3.5,
+       "v0": 0.9,
+       "v1": 2.0,
+       "casing": true
+      }
+     ]
+    },
+    {
+     "name": "south",
+     "openings": [
+      {
+       "id": "a",
+       "kind": "arch",
+       "u0": 0.5,
+       "u1": 1.5,
+       "v0": 0.8,
+       "spring": 2.4
+      },
+      {
+       "id": "a",
+       "kind": "arch",
+       "u0": 2.5,
+       "u1": 3.5,
+       "v0": 0.8,
+       "spring": 2.4
+      }
+     ]
+    }
+   ],
+   "extras": [
+    {
+     "parent": "furniture",
+     "names": [
+      "shelf",
+      "shelf"
+     ]
+    }
+   ],
+   "expect": {
+    "problems": 3,
+    "contains": [
+     "wall-east",
+     "arch (u 0.50–1.50, v 0.80–2.40)",
+     "duplicate sibling 'shelf' x2 under 'furniture'"
+    ]
+   }
+  },
+  {
+   "id": 7,
+   "extras": [
+    {
+     "parent": "furniture",
+     "names": [
+      "p0",
+      "p0",
+      "p1",
+      "p1",
+      "p2",
+      "p2",
+      "p3",
+      "p3",
+      "p4",
+      "p4",
+      "p5",
+      "p5",
+      "p6",
+      "p6",
+      "p7",
+      "p7",
+      "p8",
+      "p8",
+      "p9",
+      "p9"
+     ]
+    }
+   ],
+   "expect": {
+    "problems": 10,
+    "lineCount": 8,
+    "first": "10 room name problems",
+    "last": "… and 4 more"
+   }
+  },
+  {
+   "id": 9,
+   "extras": [
+    {
+     "parent": "furniture",
+     "names": [
+      "shelf",
+      "shelf"
+     ]
+    }
+   ],
+   "expect": {
+    "problems": 1,
+    "lines": [
+     "1 room name problem",
+     "duplicate sibling 'shelf' x2 under 'furniture'"
+    ]
+   }
+  },
+  {
+   "id": 10,
+   "walls": [
+    {
+     "name": "east",
+     "openings": [
+      {
+       "id": "Bay 1",
+       "kind": "rect",
+       "u0": 1,
+       "u1": 2,
+       "v0": 0,
+       "v1": 2.1,
+       "casing": true
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "problems": 1,
+    "contains": [
+     "bad id 'Bay 1' on wall east"
+    ]
+   }
+  },
+  {
+   "id": 11,
+   "_doc": "removing a middle opening keeps the other runs' names",
+   "walls": [
+    {
+     "name": "east",
+     "openings": [
+      {
+       "id": "a",
+       "kind": "rect",
+       "u0": 0.5,
+       "u1": 1.4,
+       "v0": 0,
+       "v1": 2.1,
+       "casing": true
+      },
+      {
+       "id": "b",
+       "kind": "rect",
+       "u0": 2.0,
+       "u1": 2.9,
+       "v0": 0,
+       "v1": 2.1,
+       "casing": true
+      },
+      {
+       "id": "c",
+       "kind": "rect",
+       "u0": 3.5,
+       "u1": 4.4,
+       "v0": 0,
+       "v1": 2.1,
+       "casing": true
+      }
+     ],
+     "panels": [
+      [
+       0.1,
+       1,
+       0.3,
+       2
+      ],
+      [
+       4.6,
+       1,
+       4.9,
+       2
+      ]
+     ]
+    }
+   ],
+   "without": {
+    "wall": "east",
+    "id": "b"
+   },
+   "expect": {
+    "problems": 0,
+    "names": [
+     "baseboard-start",
+     "baseboard-after-a",
+     "baseboard-after-c",
+     "panel-start",
+     "panel-after-c"
+    ],
+    "keptNames": [
+     "baseboard-start",
+     "baseboard-after-c",
+     "panel-start",
+     "panel-after-c"
+    ]
+   }
+  },
+  {
+   "id": 12,
+   "_doc": "casing:false ids are checked; reported once when casings also collide",
+   "walls": [
+    {
+     "name": "east",
+     "openings": [
+      {
+       "id": "x",
+       "kind": "rect",
+       "u0": 0.5,
+       "u1": 1.5,
+       "v0": 0.9,
+       "v1": 2,
+       "casing": false
+      },
+      {
+       "id": "x",
+       "kind": "rect",
+       "u0": 2.5,
+       "u1": 3.5,
+       "v0": 0.9,
+       "v1": 2,
+       "casing": false
+      },
+      {
+       "id": "y",
+       "kind": "rect",
+       "u0": 0.5,
+       "u1": 1.5,
+       "v0": 2.2,
+       "v1": 2.8,
+       "casing": true
+      },
+      {
+       "id": "y",
+       "kind": "rect",
+       "u0": 2.5,
+       "u1": 3.5,
+       "v0": 2.2,
+       "v1": 2.8,
+       "casing": true
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "problems": 2,
+    "contains": [
+     "duplicate id 'x' under wall-east",
+     "duplicate id 'y' under wall-east"
+    ]
+   }
+  },
+  {
+   "id": 13,
+   "walls": [
+    {
+     "name": "east",
+     "openings": [],
+     "panels": [
+      [
+       1,
+       1,
+       2,
+       2
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "problems": 0,
+    "names": [
+     "baseboard",
+     "panel"
+    ]
+   }
+  }
+ ]
 }

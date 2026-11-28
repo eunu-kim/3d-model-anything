@@ -71,8 +71,22 @@ export function checkSiblingNames(root: THREE.Object3D) {
       list.push(child);
       byName.set(child.name, list);
     }
+    // Opening ids per wall, from the list buildWall records (covers casing:false openings).
+    const reported = new Set<string>();
+    const listed = parent.userData?.openings as OpeningData[] | undefined;
+    if (listed) {
+      const byId = new Map<string, OpeningData[]>();
+      for (const o of listed) byId.set(o.id, [...(byId.get(o.id) ?? []), o]);
+      for (const [id, ops] of byId) {
+        if (ops.length < 2) continue;
+        problems.push({ type: 'duplicate_sibling', parent: parent.name, name: id, count: ops.length, openings: ops });
+        reported.add(id);
+      }
+    }
     for (const [name, list] of byName) {
       if (list.length < 2) continue;
+      const fromOpening = list[0].userData?.opening as OpeningData | undefined;
+      if (fromOpening && reported.has(fromOpening.id)) continue;
       const openings = list.map((c) => c.userData?.opening as OpeningData | undefined).filter((o): o is OpeningData => !!o);
       problems.push({
         type: 'duplicate_sibling', parent: parent.name || '(root)', name, count: list.length,

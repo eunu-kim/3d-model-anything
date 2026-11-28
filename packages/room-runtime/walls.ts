@@ -133,6 +133,25 @@ function paintSlabEnds(geo: THREE.ExtrudeGeometry, w: WallDef) {
   return geo;
 }
 
+/**
+ * Name for a trim run starting at u: `<kind>` on a wall without openings, else
+ * `<kind>-start` before the first opening and `<kind>-after-<id>` after opening <id>.
+ * A second run in the same span gets `-2`, `-3`.
+ */
+function runNamer(w: WallDef) {
+  const used = new Map<string, number>();
+  return (kind: string, u: number) => {
+    let base = kind;
+    if (w.openings.length) {
+      const before = w.openings.filter((o) => o.u1 <= u + 1e-6).sort((a, b) => b.u1 - a.u1)[0];
+      base = before ? `${kind}-after-${before.id}` : `${kind}-start`;
+    }
+    const n = (used.get(base) ?? 0) + 1;
+    used.set(base, n);
+    return n === 1 ? base : `${base}-${n}`;
+  };
+}
+
 export function buildWall(w: WallDef, m = materials(), ext = 0.3) {
   const group = new THREE.Group();
   group.name = `wall-${w.name}`;
@@ -149,11 +168,14 @@ export function buildWall(w: WallDef, m = materials(), ext = 0.3) {
   const toWorld = (u: number, v: number, out = 0) => wallPoint(w, u, v, out);
 
   // picture-frame panels
-  // Sibling names must be unique (names.ts); repeated trim pieces carry their order along the wall.
-  w.panels.forEach(([u0, v0, u1, v1], i) => {
+  // Sibling names must be unique (names.ts). Repeated trim runs are named by the opening
+  // before them, so removing one opening does not rename the others.
+  group.userData.openings = w.openings.map((o) => openingData(w, o));
+  const runName = runNamer(w);
+  for (const [u0, v0, u1, v1] of w.panels) {
     const path = [toWorld(u0, v0), toWorld(u1, v0), toWorld(u1, v1), toWorld(u0, v1)];
-    group.add(mesh(sweep(PANEL_PROFILE, path, w.n, { closed: true }), trim, `panel-${i + 1}`));
-  });
+    group.add(mesh(sweep(PANEL_PROFILE, path, w.n, { closed: true }), trim, runName('panel', Math.min(u0, u1))));
+  }
 
   // crown + baseboard: straight runs that overlap in the corners, which reads as a miter.
   // Runs go toward -u so the profile's "left" points into the room.
@@ -164,9 +186,9 @@ export function buildWall(w: WallDef, m = materials(), ext = 0.3) {
   const gaps: [number, number][] = [...(w.baseboardGaps ?? [])];
   for (const o of w.openings) if (o.kind === 'rect' && o.casing && o.v0 === 0) gaps.push([o.u0 - 0.095, o.u1 + 0.095]);
   gaps.sort((a, b) => a[0] - b[0]);
-  let start = 0, run = 0;
+  let start = 0;
   for (const [g0, g1] of [...gaps, [w.length, w.length] as [number, number]]) {
-    if (g0 - start > 0.01) group.add(mesh(sweep(BASEBOARD_PROFILE, [toWorld(g0, 0), toWorld(start, 0)], up), trim, `baseboard-${++run}`));
+    if (g0 - start > 0.01) group.add(mesh(sweep(BASEBOARD_PROFILE, [toWorld(g0, 0), toWorld(start, 0)], up), trim, runName('baseboard', start)));
     start = g1;
   }
 

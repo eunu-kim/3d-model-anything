@@ -10,13 +10,14 @@ const { cases } = JSON.parse(readFileSync(new URL('./room-names.cases.json', imp
 const mat = new THREE.MeshBasicMaterial();
 const m = { wall: mat, trim: mat, glass: mat } as never;
 
-function scene(c: any) {
+function scene(c: any, drop?: { wall: string; id: string }) {
   const root = new THREE.Group();
   root.name = 'room';
-  for (const w of c.walls ?? []) {
+  for (const w0 of c.walls ?? []) {
+    const w = drop?.wall === w0.name ? { ...w0, openings: w0.openings.filter((o: any) => o.id !== drop.id) } : w0;
     const def: WallDef = {
       name: w.name, origin: new THREE.Vector3(), u: new THREE.Vector3(1, 0, 0), n: new THREE.Vector3(0, 0, 1),
-      length: 5, thickness: 0.15, openings: w.openings, panels: [], crown: false,
+      length: 5, thickness: 0.15, openings: w.openings, panels: w.panels ?? [], crown: false,
     };
     root.add(buildWall(def, m));
   }
@@ -44,5 +45,12 @@ for (const c of cases) {
     if (x.lineCount) assert.equal(lines.length, x.lineCount);
     if (x.first) assert.equal(lines[0], x.first);
     if (x.last) assert.equal(lines.at(-1), x.last);
+  });
+}
+
+for (const c of cases.filter((c: any) => c.without)) {
+  test(`case ${c.id} after removing ${c.without.id}`, () => {
+    const root = scene(c, c.without);
+    for (const n of c.expect.keptNames) assert.ok(root.getObjectByName(n), `name ${n} changed`);
   });
 }
