@@ -449,7 +449,7 @@ export async function build(ctx: PartContext) {
     // cream gift box behind the octopus
     const gb = P('cream-box', 0.4, 'box');
     gb.add(box(0.21, 0.2, 0.15), tint(K.cardboard, '#f0dcd2'));
-    gb.add(box(0.215, 0.03, 0.155).translate(0, 0.175, 0), tint(K.cardboard, '#f6e8e2'));
+    gb.add(box(0.215, 0.03, 0.155).translate(0, 0.175, 0), tint(K.cardboard, '#f6e8e2', { name: 'cardboard-lid' }));
     add(gb.done([1.41, Y2, 3.08], 0.08));
 
     // pink octopus plush (fleece: sheen), one big eye, drooping tentacles over the WES sign
@@ -700,9 +700,8 @@ export async function build(ctx: PartContext) {
     // old wooden crate with three drawers (left column, y 0.79), white tissue on top
     const cr = P('wood-drawer-crate', 2.2, 'box');
     cr.add(box(0.48, 0.13, 0.26), crateWood);
-    for (let k = 0; k < 3; k++) {
-      const x = -0.155 + k * 0.155;
-      cr.add(rbox(0.145, 0.105, 0.012, 0.002).translate(x, 0.012, -0.132), tint(K.oldwood, k === 1 ? '#8e5a3c' : '#9a6848'));
+    for (const [x, role, color] of [[-0.155, 'left', '#9a6848'], [0, 'middle', '#8e5a3c'], [0.155, 'right', '#9a6848']] as const) {
+      cr.add(rbox(0.145, 0.105, 0.012, 0.002).translate(x, 0.012, -0.132), tint(K.oldwood, color, { name: `oldwood-drawer-${role}` }));
       cr.add(cyl(0.008, 0.008, 0.012, 12).rotateX(Math.PI / 2).translate(x, 0.065, -0.142), K.oldBrass);
     }
     add(cr.done([0.64, 0.79, 2.92]));

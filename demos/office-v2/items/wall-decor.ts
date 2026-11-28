@@ -124,9 +124,9 @@ export async function build(ctx: PartContext) {
   const chrome = new THREE.MeshStandardMaterial({ name: 'coax', color: '#d0d2d6', metalness: 1, roughness: 0.22 });
   const led = new THREE.MeshStandardMaterial({ name: 'dimmer-led', color: '#000', emissive: '#6f8dff', emissiveIntensity: 2.5 });
 
-  const plate = (wall: number, u: number, v: number, kind: 'smart' | 'rocker' | 'duplex' | 'coax', plugs = 0) => {
+  const plate = (role: string, wall: number, u: number, v: number, kind: 'smart' | 'rocker' | 'duplex' | 'coax', plugs = 0) => {
     const g = new THREE.Group();
-    g.name = `plate-${wall}-${kind}-u${Math.round(u * 100)}`; // u in cm along the wall
+    g.name = `plate-${role}`; // role: what the plate serves or sits beside
     const add = (geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => {
       const mesh = new THREE.Mesh(geo, m);
       mesh.position.set(x, y, z);
@@ -169,13 +169,13 @@ export async function build(ctx: PartContext) {
     g.userData.physics = { type: 'static' };
     ctx.onWall(wall, g, u, v, 0);
   };
-  plate(7, 0.545, 1.62, 'smart'); // photos 42, 43, 96, 102
-  plate(7, 0.545, 1.28, 'rocker');
-  plate(7, 0.52, 0.29, 'duplex', 2); // the stand's lights plug in here (photo 44)
-  plate(0, 3.448, 0.27, 'coax'); // photos 20–22
-  plate(0, 3.548, 0.28, 'duplex', 1);
-  plate(0, 3.838, 0.25, 'duplex', 1);
-  plate(0, 0.328, 0.35, 'duplex', 1); // behind the lounge chair (photos 9–11)
+  plate('softbox-dimmer', 7, 0.545, 1.62, 'smart'); // photos 42, 43, 96, 102
+  plate('softbox-switch', 7, 0.545, 1.28, 'rocker');
+  plate('softbox-duplex', 7, 0.52, 0.29, 'duplex', 2); // the stand's lights plug in here (photo 44)
+  plate('bass-trap-coax', 0, 3.448, 0.27, 'coax'); // photos 20–22
+  plate('bass-trap-duplex', 0, 3.548, 0.28, 'duplex', 1);
+  plate('acoustic-panel-duplex', 0, 3.838, 0.25, 'duplex', 1);
+  plate('lounge-duplex', 0, 0.328, 0.35, 'duplex', 1); // behind the lounge chair (photos 9–11)
 
   return root;
 }

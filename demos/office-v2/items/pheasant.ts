@@ -396,16 +396,16 @@ export async function build(_ctx: PartContext) {
   // long barred tail: central pair longest, fanned slightly, drooping over the log end to the rug
   {
     const base = body.frame(0.03).c;
-    const feathers: [number, number, number, number][] = [
-      // yaw, length, width, layer
-      [-0.09, 0.3, 0.03, 0],
-      [0.08, 0.32, 0.03, 0],
-      [-0.045, 0.4, 0.034, 1],
-      [0.04, 0.41, 0.034, 1],
-      [-0.012, 0.56, 0.036, 2],
-      [0.016, 0.52, 0.036, 2],
+    const feathers: [number, number, number, number, string][] = [
+      // yaw, length, width, layer, role (feather length + the side it leans to)
+      [-0.09, 0.3, 0.03, 0, 'short-west'],
+      [0.08, 0.32, 0.03, 0, 'short-east'],
+      [-0.045, 0.4, 0.034, 1, 'mid-west'],
+      [0.04, 0.41, 0.034, 1, 'mid-east'],
+      [-0.012, 0.56, 0.036, 2, 'long-west'],
+      [0.016, 0.52, 0.036, 2, 'long-east'],
     ];
-    for (const [yaw, L, W, layer] of feathers) {
+    for (const [yaw, L, W, layer, role] of feathers) {
       const dir = new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
       const pts: [number, number, number][] = [];
       for (let k = 0; k <= 6; k++) {
@@ -416,7 +416,7 @@ export async function build(_ctx: PartContext) {
         pts.push([base.x + dir.x * d, Math.max(0.02 + 0.004 * layer, y), base.z + 0.01 + dir.z * d]);
       }
       const g = featherStrip(curve(pts), (s) => W * (s < 0.08 ? 0.6 + 5 * s : 1 - 0.8 * Math.pow(s, 2.2)) * (s > 0.95 ? (1 - s) * 20 * 0.2 + 0.0 : 1), 30, yaw * 0.8);
-      cock.add(meshOf(g, tailMat, `pheasant-tail-${layer}-${yaw < 0 ? 'west' : 'east'}`)); // layer + the side the feather leans to
+      cock.add(meshOf(g, tailMat, `pheasant-tail-${role}`));
     }
     // maroon rump plumes and chestnut lateral coverts hanging down both sides of the tail base
     for (let i = 0; i < 18; i++) {

@@ -25,11 +25,13 @@ export const SOFFITS: [number, number, number, number][] = [
  * The south row (by the built-ins and windows) was switched off in every photo (67-69: unlit lenses).
  */
 export const POT_LIGHTS_OFF = new Set([10, 11, 12]);
-/** Pot lights (x, z), triangulated from bright spots in upward photos; the last row is extrapolated */
-export const POT_LIGHTS: [number, number][] = [
-  [-1.96, -1.01], [-0.47, -2.05], [-0.47, -1.01], [0.82, -2.1], [0.82, -1.0], [2.11, -2.05], [2.11, -1.0],
-  [-0.46, 0.07], [0.82, 0.07], [2.11, 0.07],
-  [0.3, 1.8], [1.6, 1.8], [2.4, 1.8],
+/** Pot lights (x, z, role), triangulated from bright spots in upward photos; the last row is extrapolated.
+ * The role names what the light sits over (nearest item in the built room). */
+export const POT_LIGHTS: [number, number, string][] = [
+  [-1.96, -1.01, 'wing-floor'], [-0.47, -2.05, 'acoustic-panel'], [-0.47, -1.01, 'softbox-aisle'], [0.82, -2.1, 'coats'],
+  [0.82, -1.0, 'desk-monitors'], [2.11, -2.05, 'lounge'], [2.11, -1.0, 'grid-softbox'],
+  [-0.46, 0.07, 'softboxes'], [0.82, 0.07, 'desk-mic'], [2.11, 0.07, 'desk-east-end'],
+  [0.3, 1.8, 'unlit-west'], [1.6, 1.8, 'unlit-middle'], [2.4, 1.8, 'unlit-east'],
 ];
 
 const v3 = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -346,9 +348,7 @@ function flat(poly: [number, number][], y: number, material: THREE.Material, fac
 
 /** Soft glow real pot lights throw on the ceiling right around the trim (lens flare/scatter) */
 let haloMat: THREE.MeshBasicMaterial | undefined;
-/** position key in cm, 'n' for negative: names a fixture by where it is */
-const cmKey = (v: number) => `${v < 0 ? 'n' : ''}${Math.round(Math.abs(v) * 100)}`;
-function halo(x: number, z: number) {
+function halo(role: string) {
   if (!haloMat) {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
@@ -364,7 +364,7 @@ function halo(x: number, z: number) {
     haloMat = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7).rotateX(Math.PI / 2), haloMat);
-  m.name = `ceiling-potlight-halo-x${cmKey(x)}-z${cmKey(z)}`;
+  m.name = `ceiling-potlight-halo-${role}`;
   m.renderOrder = 2;
   m.userData.physics = { type: 'none' };
   return m;
@@ -392,13 +392,13 @@ function ceiling() {
   const trimGeo = potTrimGeometry();
   const lensGeo = new THREE.CircleGeometry(0.0645, 40).rotateX(Math.PI / 2);
   const offLenses: THREE.BufferGeometry[] = [];
-  POT_LIGHTS.forEach(([x, z], i) => {
+  POT_LIGHTS.forEach(([x, z, role], i) => {
     const y = SOFFITS.some(([a, b, c, d]) => x >= a && x <= b && z >= c && z <= d) ? SOFFIT : CEILING;
     trims.push(trimGeo.clone().translate(x, y, z));
     const off = POT_LIGHTS_OFF.has(i);
     (off ? offLenses : lenses).push(lensGeo.clone().translate(x, y - 0.0024, z));
     if (off) return;
-    const h = halo(x, z);
+    const h = halo(role);
     h.position.set(x, y - 0.001, z);
     g.add(h);
   });

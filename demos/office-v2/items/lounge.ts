@@ -852,8 +852,8 @@ export async function build(_ctx: PartContext) {
     rb.rotation.y = r;
     root.add(tag(rb, { type: 'dynamic', mass: 3.6, shape: 'cylinder', surface: 'plastic' }));
   });
-  for (const [z, owner] of [[-1.93, 'roomba-1'], [-1.5, 'roomba-2']] as const) {
-    const d = buildDock(m, `${owner}-dock`);
+  for (const [z, side] of [[-1.93, 'lounge-side'], [-1.5, 'desk-side']] as const) { // side: the neighbor the dock is nearer
+    const d = buildDock(m, `roomba-dock-${side}`);
     d.position.set(2.86, 0, z);
     root.add(tag(d, { type: 'dynamic', mass: 0.8, surface: 'plastic' }));
   }
