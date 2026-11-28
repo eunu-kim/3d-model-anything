@@ -416,7 +416,7 @@ export async function build(_ctx: PartContext) {
         pts.push([base.x + dir.x * d, Math.max(0.02 + 0.004 * layer, y), base.z + 0.01 + dir.z * d]);
       }
       const g = featherStrip(curve(pts), (s) => W * (s < 0.08 ? 0.6 + 5 * s : 1 - 0.8 * Math.pow(s, 2.2)) * (s > 0.95 ? (1 - s) * 20 * 0.2 + 0.0 : 1), 30, yaw * 0.8);
-      cock.add(meshOf(g, tailMat, 'pheasant-tail'));
+      cock.add(meshOf(g, tailMat, `pheasant-tail-${layer}-${yaw < 0 ? 'west' : 'east'}`)); // layer + the side the feather leans to
     }
     // maroon rump plumes and chestnut lateral coverts hanging down both sides of the tail base
     for (let i = 0; i < 18; i++) {

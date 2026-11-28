@@ -411,7 +411,7 @@ export async function build(ctx: PartContext) {
 
     // doors: both hinged on their east edge; A (x 2.305…2.82) ~92°, B (x 1.775…2.255) ~78°: its navy face shows from the
     // north (photos 84/86), its cherry back from the west (18/19)
-    for (const [hx, wd, ang] of [[2.82, 0.515, 92], [2.255, 0.48, 78]] as const) {
+    for (const [hx, wd, ang, side] of [[2.82, 0.515, 92, 'east'], [2.255, 0.48, 78, 'west']] as const) {
       const D = new Batch();
       const T = 0.02, H = 0.63;
       // local: hinge edge at x=0, door spans x -wd..0, front face z=0 (-z), back z=T
@@ -430,7 +430,7 @@ export async function build(ctx: PartContext) {
         D.add(nickel, bevelBox([-0.014, hy - 0.02, T + 0.004], [-0.004, hy + 0.02, T + 0.035], 0.0015, 1));
       }
       const m = xform([hx, 0.13, 2.56], [0, -THREE.MathUtils.degToRad(ang), 0]);
-      const door = D.build('cabinet-door');
+      const door = D.build(`cabinet-door-${side}`);
       door.applyMatrix4(m);
       root.add(door);
     }
@@ -655,7 +655,7 @@ export async function build(ctx: PartContext) {
   wallGroup.name = 'builtins-cabinetry';
   wallGroup.userData.physics = { type: 'static' };
   // doors were added to root above; move them onto the wall group
-  for (const d of [...root.children].filter((c) => c.name === 'cabinet-door')) wallGroup.add(d);
+  for (const d of [...root.children].filter((c) => c.name.startsWith('cabinet-door-'))) wallGroup.add(d);
   wallGroup.add(cab, glows);
   ctx.attachToWall(2, wallGroup);
   return root; // holds the light targets

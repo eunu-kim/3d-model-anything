@@ -63,7 +63,7 @@ export function makeOfficeContentsThrowable(room: BuiltRoom) {
       return;
     }
     const collection = collections.has(object.name) || /-props$/.test(object.name)
-      || (object.name === 'desk' && object.children.some(child => !!physicsTag(child)));
+      || ((object.name === 'desk' || object.name === 'desk-hd') && object.children.some(child => !!physicsTag(child)));
     if (collection) {
       delete object.userData.physics; // Some collections disabled even their tagged children.
       for (const child of object.children) promote(child, false);

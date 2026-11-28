@@ -181,8 +181,9 @@ function door(width: number, height: number, lever: boolean) {
   face.push(stiles);
   const faceGeo = mergeGeometries(face.map((f) => (f.index ? f.toNonIndexed() : f)).map((f) => { f.deleteAttribute('uv'); return f; }));
   boxUV(faceGeo);
-  const front = mesh(faceGeo, m.door, 'door-face');
+  const front = mesh(faceGeo, m.door, 'door-face-front');
   const back = front.clone();
+  back.name = 'door-face-back';
   back.scale.z = -1;
   g.add(front, back);
   // core (behind the recessed fields) + the leaf's edges at full thickness
@@ -345,7 +346,9 @@ function flat(poly: [number, number][], y: number, material: THREE.Material, fac
 
 /** Soft glow real pot lights throw on the ceiling right around the trim (lens flare/scatter) */
 let haloMat: THREE.MeshBasicMaterial | undefined;
-function halo() {
+/** position key in cm, 'n' for negative: names a fixture by where it is */
+const cmKey = (v: number) => `${v < 0 ? 'n' : ''}${Math.round(Math.abs(v) * 100)}`;
+function halo(x: number, z: number) {
   if (!haloMat) {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
@@ -361,7 +364,7 @@ function halo() {
     haloMat = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7).rotateX(Math.PI / 2), haloMat);
-  m.name = 'ceiling-potlight-halo';
+  m.name = `ceiling-potlight-halo-x${cmKey(x)}-z${cmKey(z)}`;
   m.renderOrder = 2;
   m.userData.physics = { type: 'none' };
   return m;
@@ -395,7 +398,7 @@ function ceiling() {
     const off = POT_LIGHTS_OFF.has(i);
     (off ? offLenses : lenses).push(lensGeo.clone().translate(x, y - 0.0024, z));
     if (off) return;
-    const h = halo();
+    const h = halo(x, z);
     h.position.set(x, y - 0.001, z);
     g.add(h);
   });

@@ -764,7 +764,7 @@ function buildRoomba(m: Mats, name: string) {
   return g;
 }
 
-function buildDock(m: Mats) {
+function buildDock(m: Mats, name: string) {
   const b = new Batch();
   const shape = new THREE.Shape();
   shape.moveTo(0, 0);
@@ -776,7 +776,7 @@ function buildDock(m: Mats) {
   g.translate(0, 0, -0.075);
   g.rotateY(-Math.PI / 2); // extrude axis → x, slope faces the room (−x … +z local)
   b.add(g, m.dock);
-  return b.build('roomba-dock');
+  return b.build(name);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -852,8 +852,8 @@ export async function build(_ctx: PartContext) {
     rb.rotation.y = r;
     root.add(tag(rb, { type: 'dynamic', mass: 3.6, shape: 'cylinder', surface: 'plastic' }));
   });
-  for (const z of [-1.93, -1.5]) {
-    const d = buildDock(m);
+  for (const [z, owner] of [[-1.93, 'roomba-1'], [-1.5, 'roomba-2']] as const) {
+    const d = buildDock(m, `${owner}-dock`);
     d.position.set(2.86, 0, z);
     root.add(tag(d, { type: 'dynamic', mass: 0.8, surface: 'plastic' }));
   }

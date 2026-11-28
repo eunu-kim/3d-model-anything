@@ -39,7 +39,7 @@ export async function updateDesk(room: BuiltRoom): Promise<void> {
   // The October 9 scan puts the ends of the same slab 7 cm east of the historical frame.
   // These named roots are siblings: the first desk is under-table equipment, the other HD furniture.
   const desks: THREE.Object3D[] = [];
-  root.traverse(o => { if (o.name === 'desk') desks.push(o); });
+  root.traverse(o => { if (o.name === 'desk' || o.name === 'desk-hd') desks.push(o); });
   for (const desk of desks) desk.position.x += .07;
   // The loose NEEWER rod and cube no longer lie along the back edge in 67–71.
   for(const desk of desks) for(const child of desk.children) {

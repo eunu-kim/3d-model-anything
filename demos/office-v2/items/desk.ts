@@ -411,7 +411,7 @@ function monitorRim() {
 
 export async function build(ctx: PartContext) {
   const root = new THREE.Group();
-  root.name = 'desk';
+  root.name = 'desk-hd';
   const files = ['desk-slab-top.jpg', 'desk-slab-top-nor.jpg', 'desk-slab-top-rough.jpg', 'desk-slab-edge.jpg', 'desk-slab-edge-nor.jpg', 'desk-mon-back-nor.jpg', 'desk-mon-back-stickers.jpg', 'desk-mon-wide.jpg', 'desk-mon-tall.jpg'];
   await Promise.all(files.map(async (f) => cache.set(f, await loader.loadAsync(TEX + f))));
 

@@ -126,7 +126,7 @@ export async function build(ctx: PartContext) {
 
   const plate = (wall: number, u: number, v: number, kind: 'smart' | 'rocker' | 'duplex' | 'coax', plugs = 0) => {
     const g = new THREE.Group();
-    g.name = `plate-${wall}-${kind}`;
+    g.name = `plate-${wall}-${kind}-u${Math.round(u * 100)}`; // u in cm along the wall
     const add = (geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => {
       const mesh = new THREE.Mesh(geo, m);
       mesh.position.set(x, y, z);

@@ -90,6 +90,18 @@ export class Prop {
       mesh.name = `${this.group.name}:${mat.name || mat.type}`;
       this.group.add(mesh);
     }
+    // tints of one material share its name: name each such piece by where its center sits (cm, 'n' = negative)
+    const cm = (v: number) => `${v < 0 ? 'n' : ''}${Math.round(Math.abs(v) * 100)}`;
+    const groups = new Map<string, THREE.Mesh[]>();
+    for (const c of this.group.children) if (c instanceof THREE.Mesh) groups.set(c.name, [...(groups.get(c.name) ?? []), c]);
+    for (const [name, same] of groups) {
+      if (same.length < 2) continue;
+      for (const mesh of same) {
+        mesh.geometry.computeBoundingBox();
+        const c = mesh.geometry.boundingBox!.getCenter(new THREE.Vector3());
+        mesh.name = `${name}@x${cm(c.x)}-y${cm(c.y)}-z${cm(c.z)}`;
+      }
+    }
     this.lists.clear();
     this.group.position.set(...pos);
     if (rot) this.group.rotation.set(rot[0], rot[1], rot[2], 'YXZ');

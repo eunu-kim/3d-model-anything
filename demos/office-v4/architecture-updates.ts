@@ -65,10 +65,10 @@ function ceilingTreatment(room:BuiltRoom){
   const panel=new THREE.Mesh(panelGeo,felt);panel.name='oct9-ceiling-felt-panel';panel.position.set(1.116,2.1945,.153);panel.castShadow=panel.receiveShadow=true;cover.add(panel);
   // Raw mesh face samples run z≈.60 at y=2.02 to z≈.45 at y=2.19.
   // The solid white structural beam remains intact behind this felt-lined wedge.
-  for(const [x0,x1,z] of [[-.51,1.65,.619],[1.65,2.88,.599]]){
+  for(const [x0,x1,z,side] of [[-.51,1.65,.619,'west'],[1.65,2.88,.599,'east']] as const){
     const section=new THREE.Shape();section.moveTo(-z,1.969);section.lineTo(-z,2.2);section.lineTo(-(z-.17),2.2);section.closePath();
     const geometry=new THREE.ExtrudeGeometry(section,{depth:x1-x0,bevelEnabled:false,curveSegments:1});geometry.rotateY(Math.PI/2);geometry.translate(x0,0,0);boxUV(geometry);
-    const mesh=new THREE.Mesh(geometry,felt);mesh.name='oct9-sloped-felt-beam-cover';mesh.castShadow=mesh.receiveShadow=true;cover.add(mesh);
+    const mesh=new THREE.Mesh(geometry,felt);mesh.name=`oct9-sloped-felt-beam-cover-${side}`;mesh.castShadow=mesh.receiveShadow=true;cover.add(mesh);
   }
   cover.userData.evidence='Ceiling corners photo66/68, plane y2.19; sloped felt beam mesh/photos64–68/118';
   // Photo66 resolves the nearby wafers independently of the felt rectangle.
