@@ -36,6 +36,10 @@ axis-aligned room:
 | west  | (−W/2, 0, +D/2) | −z | +x | D/2 − z |
 
 Measure in world coordinates from the elevations, then convert to u with this table. Openings:
+- Every opening needs an `id`: required, a short word (`[a-z0-9-]+`, e.g. `door`, `bay`,
+  `left`), unique within one wall. Parts are named from it (`casing-<id>`, `window-<id>`). When the
+  room opens, sibling names are checked once and every clash is listed in one error, with the
+  wall, kind and u/v range of each opening; rename the ids it lists.
 - `rect` with `v0 = 0` (doorways, fireboxes) becomes a **notch in the outline**. Holes that touch
   the shape's edge break triangulation.
 - `rect` above the floor and `arch` (semicircular head, radius = half width, `spring` = where the

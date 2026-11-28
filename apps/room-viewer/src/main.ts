@@ -10,6 +10,7 @@ import { configureRenderer, disposeMirror } from '../../../packages/room-runtime
 import { disposeObjects } from '../../../packages/room-runtime/dispose';
 import { updateCameraDepth } from '../../../packages/room-runtime/camera-depth';
 import { setMaxAnisotropy } from '../../../packages/room-runtime/materials';
+import { checkSiblingNames } from '../../../packages/room-runtime/names';
 import { applyRoomRendering, createPipeline, precompileRoomRendering } from '../../../packages/room-runtime/render';
 
 document.querySelector('.play-link')!.addEventListener('click', () => { location.href = appURL('play.html') + location.search; });
@@ -151,7 +152,7 @@ async function loadRoom(id: string, updated?: RoomModule) {
   statusEl.textContent = `${updated ? 'Updating' : 'Loading'} ${mod.label}…`;
   let next: BuiltRoom;
   try {
-    if (!built.has(mod.id)) built.set(mod.id, mod.build());
+    if (!built.has(mod.id)) built.set(mod.id, mod.build().then((r) => { checkSiblingNames(r.group); return r; }));
     next = await built.get(mod.id)!;
   } catch (error) {
     built.delete(mod.id);

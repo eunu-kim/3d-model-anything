@@ -5,8 +5,16 @@ import { arc, boxUV, cylinder, mesh, sweep } from './helpers';
 const WALL_TOP = 3.24; // Legacy default; rooms can supply WallDef.height.
 
 export type Opening =
-  | { kind: 'rect'; u0: number; u1: number; v0: number; v1: number; casing?: boolean }
-  | { kind: 'arch'; u0: number; u1: number; v0: number; spring: number };
+  /** id: required, short word `[a-z0-9-]+`, unique within one wall. Parts are named from it. */
+  | { id: string; kind: 'rect'; u0: number; u1: number; v0: number; v1: number; casing?: boolean }
+  | { id: string; kind: 'arch'; u0: number; u1: number; v0: number; spring: number };
+
+/** Facts about the opening a part was made from; error lines read this. */
+export function openingData(w: WallDef, o: Opening) {
+  return o.kind === 'rect'
+    ? { wall: w.name, id: o.id, kind: o.kind, u0: o.u0, u1: o.u1, v0: o.v0, v1: o.v1 }
+    : { wall: w.name, id: o.id, kind: o.kind, u0: o.u0, u1: o.u1, v0: o.v0, spring: o.spring };
+}
 
 export interface WallDef {
   name: string;
@@ -141,10 +149,11 @@ export function buildWall(w: WallDef, m = materials(), ext = 0.3) {
   const toWorld = (u: number, v: number, out = 0) => wallPoint(w, u, v, out);
 
   // picture-frame panels
-  for (const [u0, v0, u1, v1] of w.panels) {
+  // Sibling names must be unique (names.ts); repeated trim pieces carry their order along the wall.
+  w.panels.forEach(([u0, v0, u1, v1], i) => {
     const path = [toWorld(u0, v0), toWorld(u1, v0), toWorld(u1, v1), toWorld(u0, v1)];
-    group.add(mesh(sweep(PANEL_PROFILE, path, w.n, { closed: true }), trim, 'panel'));
-  }
+    group.add(mesh(sweep(PANEL_PROFILE, path, w.n, { closed: true }), trim, `panel-${i + 1}`));
+  });
 
   // crown + baseboard: straight runs that overlap in the corners, which reads as a miter.
   // Runs go toward -u so the profile's "left" points into the room.
@@ -155,9 +164,9 @@ export function buildWall(w: WallDef, m = materials(), ext = 0.3) {
   const gaps: [number, number][] = [...(w.baseboardGaps ?? [])];
   for (const o of w.openings) if (o.kind === 'rect' && o.casing && o.v0 === 0) gaps.push([o.u0 - 0.095, o.u1 + 0.095]);
   gaps.sort((a, b) => a[0] - b[0]);
-  let start = 0;
+  let start = 0, run = 0;
   for (const [g0, g1] of [...gaps, [w.length, w.length] as [number, number]]) {
-    if (g0 - start > 0.01) group.add(mesh(sweep(BASEBOARD_PROFILE, [toWorld(g0, 0), toWorld(start, 0)], up), trim, 'baseboard'));
+    if (g0 - start > 0.01) group.add(mesh(sweep(BASEBOARD_PROFILE, [toWorld(g0, 0), toWorld(start, 0)], up), trim, `baseboard-${++run}`));
     start = g1;
   }
 
@@ -165,13 +174,17 @@ export function buildWall(w: WallDef, m = materials(), ext = 0.3) {
   for (const o of w.openings) {
     if (o.kind === 'rect' && o.casing && o.v0 === 0) {
       const path = [toWorld(o.u0, 0), toWorld(o.u0, o.v1), toWorld(o.u1, o.v1), toWorld(o.u1, 0)];
-      group.add(mesh(sweep(CASING_PROFILE, path, w.n), trim, 'casing'));
+      const c = mesh(sweep(CASING_PROFILE, path, w.n), trim, `casing-${o.id}`);
+      c.userData.opening = openingData(w, o);
+      group.add(c);
     } else if (o.kind === 'rect' && o.casing) {
       // window: casing all the way around (path order keeps the profile's left side outward)
       const path = [toWorld(o.u0, o.v0), toWorld(o.u0, o.v1), toWorld(o.u1, o.v1), toWorld(o.u1, o.v0)];
-      group.add(mesh(sweep(CASING_PROFILE, path, w.n, { closed: true }), trim, 'casing'));
+      const c = mesh(sweep(CASING_PROFILE, path, w.n, { closed: true }), trim, `casing-${o.id}`);
+      c.userData.opening = openingData(w, o);
+      group.add(c);
     }
-    if (o.kind === 'arch') group.add(buildWindow(w, o));
+    if (o.kind === 'arch') group.add(buildWindow(w, o, m));
   }
   return group;
 }
@@ -179,7 +192,8 @@ export function buildWall(w: WallDef, m = materials(), ext = 0.3) {
 /** Arched double-hung window with transom, set into the wall reveal */
 function buildWindow(w: WallDef, o: Extract<Opening, { kind: 'arch' }>, m = materials()) {
   const g = new THREE.Group();
-  g.name = 'window';
+  g.name = `window-${o.id}`;
+  g.userData.opening = openingData(w, o);
   const r = (o.u1 - o.u0) / 2;
   const cu = o.u0 + r;
   const toWorld = (u: number, v: number, out = 0) => wallPoint(w, u, v, out);

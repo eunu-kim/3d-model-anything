@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { roomById } from '../../../demos/index';
 import { configureRenderer } from '../../../packages/room-runtime/lighting';
 import { applyRoomRendering, createPipeline } from '../../../packages/room-runtime/render';
+import { checkSiblingNames } from '../../../packages/room-runtime/names';
 
 // A comparison is a snapshot. Room edits must not reset its canvas while the
 // capture script is measuring/screenshotting it; the next navigation builds afresh.
@@ -20,6 +21,7 @@ const ppm = Number(params.get('ppm') ?? 200);
 const pad = 0.25;
 
 const room = await roomById(params.get('room')).build();
+checkSiblingNames(room.group);
 
 // room bounds from its walls
 const bb = new THREE.Box2();
