@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { roomById } from '../../../demos/index';
 import { configureRenderer } from '../../../packages/room-runtime/lighting';
 import { applyRoomRendering, createPipeline } from '../../../packages/room-runtime/render';
-import { checkSiblingNames } from '../../../packages/room-runtime/names';
+import { checkSiblingNames, RoomNameError } from '../../../packages/room-runtime/names';
 
 // A comparison is a snapshot. Room edits must not reset its canvas while the
 // capture script is measuring/screenshotting it; the next navigation builds afresh.
@@ -21,7 +21,14 @@ const ppm = Number(params.get('ppm') ?? 200);
 const pad = 0.25;
 
 const room = await roomById(params.get('room')).build();
-checkSiblingNames(room.group);
+try {
+  checkSiblingNames(room.group);
+} catch (err) {
+  if (!(err instanceof RoomNameError)) throw err;
+  // The message only (no stack): cap.sh shows `console | tail -8` on failure. Stop loading; ready stays unset.
+  console.error(err.message);
+  await new Promise<never>(() => {});
+}
 
 // room bounds from its walls
 const bb = new THREE.Box2();

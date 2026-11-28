@@ -61,9 +61,10 @@ export function checkSiblingNames(root: THREE.Object3D) {
   const problems: RoomNameProblem[] = [];
   root.traverse((parent) => {
     const byName = new Map<string, THREE.Object3D[]>();
+    const listed = parent.userData?.openings as OpeningData[] | undefined;
     for (const child of parent.children) {
       const op = child.userData?.opening as OpeningData | undefined;
-      if (op && !OPENING_ID.test(op.id ?? '')) {
+      if (!listed && op && !OPENING_ID.test(op.id ?? '')) {
         problems.push({ type: 'bad_id', parent: parent.name, name: child.name, count: 1, openings: [op] });
       }
       if (!child.name) continue;
@@ -72,9 +73,12 @@ export function checkSiblingNames(root: THREE.Object3D) {
       byName.set(child.name, list);
     }
     // Opening ids per wall, from the list buildWall records (covers casing:false openings).
+    // Ids are checked here too, so openings that make no part (casing:false) are covered.
     const reported = new Set<string>();
-    const listed = parent.userData?.openings as OpeningData[] | undefined;
     if (listed) {
+      for (const o of listed) {
+        if (!OPENING_ID.test(o.id ?? '')) problems.push({ type: 'bad_id', parent: parent.name, name: o.id, count: 1, openings: [o] });
+      }
       const byId = new Map<string, OpeningData[]>();
       for (const o of listed) byId.set(o.id, [...(byId.get(o.id) ?? []), o]);
       for (const [id, ops] of byId) {

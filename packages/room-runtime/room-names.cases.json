@@ -470,6 +470,42 @@
      "panel"
     ]
    }
+  },
+  {
+   "id": 14,
+   "_doc": "bad ids on openings that make no part (casing:false) are reported",
+   "walls": [
+    {
+     "name": "east",
+     "openings": [
+      {
+       "id": "Bay Window",
+       "kind": "rect",
+       "u0": 0.5,
+       "u1": 1.5,
+       "v0": 0.9,
+       "v1": 2,
+       "casing": false
+      },
+      {
+       "id": "",
+       "kind": "rect",
+       "u0": 2.5,
+       "u1": 3.5,
+       "v0": 0.9,
+       "v1": 2,
+       "casing": false
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "problems": 2,
+    "contains": [
+     "bad id 'Bay Window' on wall east",
+     "bad id '' on wall east"
+    ]
+   }
   }
  ]
 }

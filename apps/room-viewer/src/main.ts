@@ -10,7 +10,7 @@ import { configureRenderer, disposeMirror } from '../../../packages/room-runtime
 import { disposeObjects } from '../../../packages/room-runtime/dispose';
 import { updateCameraDepth } from '../../../packages/room-runtime/camera-depth';
 import { setMaxAnisotropy } from '../../../packages/room-runtime/materials';
-import { checkSiblingNames } from '../../../packages/room-runtime/names';
+import { checkSiblingNames, RoomNameError } from '../../../packages/room-runtime/names';
 import { applyRoomRendering, createPipeline, precompileRoomRendering } from '../../../packages/room-runtime/render';
 
 document.querySelector('.play-link')!.addEventListener('click', () => { location.href = appURL('play.html') + location.search; });
@@ -162,7 +162,7 @@ async function loadRoom(id: string, updated?: RoomModule) {
       hud.hidden = false;
       statusEl.textContent = `Could not load ${mod.label}. Select the room to retry.`;
     }
-    console.error(error);
+    console.error(error instanceof RoomNameError ? error.message : error);
     return;
   }
   if (request !== roomRequest) return; // switched again while building

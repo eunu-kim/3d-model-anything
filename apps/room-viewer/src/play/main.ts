@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ROOMS, roomById } from '../../../../demos/index';
 import { configureRenderer } from '../../../../packages/room-runtime/lighting';
 import { setMaxAnisotropy } from '../../../../packages/room-runtime/materials';
-import { checkSiblingNames } from '../../../../packages/room-runtime/names';
+import { checkSiblingNames, RoomNameError } from '../../../../packages/room-runtime/names';
 import { applyRoomRendering, createPipeline, precompileRoomRendering } from '../../../../packages/room-runtime/render';
 import { loadRapier, Physics } from '../../../../packages/room-physics/physics';
 import { Impacts } from '../../../../packages/room-physics/audio';
@@ -45,6 +45,7 @@ const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, .05, 10
 const pipeline = createPipeline(renderer, scene, camera);
 progress('Loading your playground…', .1);
 const [R, room] = await Promise.all([loadRapier(), roomModule.build().then((r) => { checkSiblingNames(r.group); return r; })]).catch(error => {
+  if (error instanceof RoomNameError) console.error(error.message);
   progress(error instanceof Error ? error.message : 'Could not load the room. Reload to retry.', 0);
   const back = document.createElement('a'); back.href = appURL(''); back.textContent = 'Back to viewer'; loader.append(back);
   throw error;

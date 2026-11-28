@@ -46,6 +46,14 @@ export function insideRoom(x: number, z: number) {
   return hit;
 }
 
+/** What each scanned opening is, per wall index, in the scan's opening order (ids are unique per wall). */
+const OPENING_IDS: Record<number, string[]> = {
+  0: ['window-left', 'window-right'], // the two east windows, seen from inside
+  1: ['door'],
+  3: ['door'],
+  6: ['door'],
+};
+
 /**
  * RoomPlan walls → WallDefs. The generic wall builder only makes the slabs here: baseboards and
  * casings use this room's own (smaller, colonial) profiles, built in `trim()` below.
@@ -57,7 +65,9 @@ export const WALLS: WallDef[] = scan.walls.map((w) => {
     return insideRoom(probe.x, probe.z) ? 0 : 0.15;
   };
   const end = origin.clone().addScaledVector(u, w.length);
-  const openings: Opening[] = w.openings.map((o) => ({ id: `o-${Math.round(o.u0 * 100)}-${Math.round(o.v0 * 100)}`, kind: 'rect', u0: o.u0, u1: o.u1, v0: o.v0, v1: Math.min(o.v1, CEILING - 0.02), casing: false }));
+  const roles = OPENING_IDS[w.index] ?? [];
+  if (roles.length !== w.openings.length) throw new Error(`office-v2 wall ${w.index}: ${w.openings.length} openings, ${roles.length} ids in OPENING_IDS`);
+  const openings: Opening[] = w.openings.map((o, k) => ({ id: roles[k], kind: 'rect', u0: o.u0, u1: o.u1, v0: o.v0, v1: Math.min(o.v1, CEILING - 0.02), casing: false }));
   return {
     name: `office-v2-${w.index}`,
     origin,
