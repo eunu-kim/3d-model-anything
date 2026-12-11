@@ -1,11 +1,21 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { appURL } from '../../apps/room-viewer/src/asset-base';
+import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import type { BuiltRoom, PhotoPose, RoomModule, V3 } from '../../packages/room-runtime/types';
+import type { WallDef } from '../../packages/room-runtime/walls';
 
 // Experiment (078): a room that scan-to-cad built as a GLB plus scene-settings.json, served from
 // /cad-glb/. The GLB root node already carries the cad frame (-90 deg X, 0.001 scale): used as-is.
-// Settings are metres, +Y up (CONTRACT/ref/scene_settings.py); this module only reads the fields below.
+// Settings are metres, +Y up (CONTRACT/ref/scene_settings.py). Every BuiltRoom field is filled from them.
+// Part-label convention (the skill's labels survive in node.userData.name; `/` is stripped from node.name):
+//   shell/wall_<N>   wall slab N; any part whose leaf label has a `wall<N>` or `wall_<N>` token
+//                    (baseboard_wall1, wall3_shelf, wall_0_ledge) hides with it in the cutaway
+//   shell/floor      floor; its footprint is the walk area when settings have no `walk.floor`
+//   ceiling*         every part whose leaf label starts with `ceiling` hides above wallTop
+// settings `walls`/`ceiling`/`wallTop`/`walk` (contract fields) win over the label convention.
+// Extra key (not in the contract): `reference: {url, matrix?}` = bundle PLY and its worldToRoom matrix (column-major 16).
 type Light = Record<string, any> & { type: string };
 
 function makeLight(l: Light): THREE.Light {
@@ -27,9 +37,32 @@ function makeLight(l: Light): THREE.Light {
     o.castShadow = true;
     const sh = (o as THREE.SpotLight).shadow;
     if (l.shadow?.mapSize) sh.mapSize.fromArray(l.shadow.mapSize);
-    for (const k of ['bias', 'normalBias', 'radius'] as const) if (l.shadow?.[k] !== undefined) sh[k] = l.shadow[k];
+    for (const k of ['bias', 'normalBias', 'radius', 'blurSamples', 'intensity'] as const) if (l.shadow?.[k] !== undefined) (sh as any)[k] = l.shadow[k];
+    for (const k of ['near', 'far'] as const) if (l.shadow?.[k] !== undefined) sh.camera[k] = l.shadow[k];
+    if (l.type === 'DirectionalLight') for (const k of ['left', 'right', 'top', 'bottom'] as const) if (l.shadow?.[k] !== undefined) (sh.camera as unknown as THREE.OrthographicCamera)[k] = l.shadow[k];
   }
   return o;
+}
+
+const TONE: Record<string, THREE.ToneMapping> = { AgX: THREE.AgXToneMapping, Neutral: THREE.NeutralToneMapping, ACESFilmic: THREE.ACESFilmicToneMapping,
+  Linear: THREE.LinearToneMapping, Reinhard: THREE.ReinhardToneMapping, Cineon: THREE.CineonToneMapping, None: THREE.NoToneMapping };
+const SHADOW: Record<string, THREE.ShadowMapType> = { PCFShadowMap: THREE.PCFShadowMap, PCFSoftShadowMap: THREE.PCFShadowMap, VSMShadowMap: THREE.VSMShadowMap, BasicShadowMap: THREE.BasicShadowMap };
+const UP = new THREE.Vector3(0, 1, 0);
+
+const labelOf = (o: THREE.Object3D): string => (o.userData.name ?? o.name) as string;
+const leafOf = (label: string) => label.slice(label.lastIndexOf('/') + 1);
+const isPart = (label: string, part: string) => label === part || leafOf(label) === part || label.endsWith('/' + part);
+
+/** `walk.floor` grid (CONTRACT/ref/walk_floor.py): cells[j] = run lengths of row j, starting blocked */
+function floorWalkable(f: any, x: number, z: number): boolean {
+  const [ox, , oz] = f.origin as V3, du = f.du as V3, dv = f.dv as V3;
+  const a = ((x - ox) * du[0] + (z - oz) * du[2]) / (du[0] ** 2 + du[2] ** 2);
+  const b = ((x - ox) * dv[0] + (z - oz) * dv[2]) / (dv[0] ** 2 + dv[2] ** 2);
+  const i = Math.floor(+a.toFixed(9)), j = Math.floor(+b.toFixed(9));
+  if (i < 0 || j < 0 || i >= f.cols || j >= f.rows) return false;
+  let col = 0, open = false;
+  for (const n of f.cells[j] as number[]) { if (i < col + n) return open; col += n; open = !open; }
+  return false;
 }
 
 export const cadGlb: RoomModule = {
@@ -40,25 +73,117 @@ export const cadGlb: RoomModule = {
     const group = new THREE.Group();
     group.name = 'cad-glb';
     group.add(gltf.scene);
+    group.updateMatrixWorld(true);
+    const nodes: THREE.Object3D[] = [];
+    gltf.scene.traverse((o) => { if (labelOf(o)) nodes.push(o); });
+    const find = (part: string) => nodes.filter((o) => isPart(labelOf(o), part));
+
+    // shadows / material / render-order tables, keyed by extras.bakeId; no table entry = casts and receives
+    const shadowsOn = settings.renderer?.shadowMap?.enabled !== false;
+    gltf.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const id = m.userData.bakeId as string | undefined;
+      const [cast, receive] = (id && settings.shadows?.[id]) || [true, true];
+      m.castShadow = shadowsOn && cast; m.receiveShadow = shadowsOn && receive;
+      if (!id) return;
+      const slots = settings.materialOverrides?.[id] as Record<string, boolean>[] | undefined;
+      (Array.isArray(m.material) ? m.material : [m.material]).forEach((mat, k) => Object.assign(mat, slots?.[k] ?? {}));
+      if (settings.objectOverrides?.[id]?.renderOrder !== undefined) m.renderOrder = settings.objectOverrides[id].renderOrder;
+    });
+
+    RectAreaLightUniformsLib.init();
     const lights = new THREE.Group();
     for (const l of settings.lights ?? []) {
       const o = makeLight(l);
+      if (!shadowsOn) o.castShadow = false;
       lights.add(o);
       if (l.target && 'target' in o) { (o as THREE.SpotLight).target.position.fromArray(l.target); lights.add((o as THREE.SpotLight).target); }
     }
+
+    // shell: floor, walls (+ what hangs on them), ceiling
     const box = new THREE.Box3().setFromObject(group), c = box.getCenter(new THREE.Vector3());
+    const floorBox = find('floor').reduce((b, o) => b.expandByObject(o), new THREE.Box3());
+    const centre = floorBox.isEmpty() ? c : floorBox.getCenter(new THREE.Vector3());
+    const defs: { part: string; def: WallDef }[] = [];
+    for (const w of settings.walls ?? []) {
+      defs.push({ part: w.part, def: { name: w.part, origin: new THREE.Vector3(...w.origin), u: new THREE.Vector3(...w.u), n: new THREE.Vector3(...w.n),
+        length: w.length, thickness: 0, openings: [], panels: [] } });
+    }
+    if (!settings.walls) {
+      // shortcut: axis-aligned slabs only (thin horizontal extent along x or z); upgrade by writing `walls` in the settings
+      for (const o of nodes.filter((n) => /^wall_?\d+$/.test(leafOf(labelOf(n))))) {
+        const b = new THREE.Box3().setFromObject(o), s = b.getSize(new THREE.Vector3()), m = b.getCenter(new THREE.Vector3());
+        const alongX = s.x >= s.z, t = alongX ? s.z : s.x;
+        const n = alongX ? new THREE.Vector3(0, 0, Math.sign(centre.z - m.z) || 1) : new THREE.Vector3(Math.sign(centre.x - m.x) || 1, 0, 0);
+        const u = new THREE.Vector3().crossVectors(UP, n), length = alongX ? s.x : s.z;
+        const origin = m.clone().addScaledVector(n, t / 2).addScaledVector(u, -length / 2).setY(0);
+        defs.push({ part: labelOf(o), def: { name: leafOf(labelOf(o)), origin, u, n, length, thickness: t, openings: [], panels: [] } });
+      }
+    }
+    const ceilingNodes = settings.ceiling ? (settings.ceiling as string[]).flatMap(find) : nodes.filter((o) => leafOf(labelOf(o)).startsWith('ceiling'));
+    const walls = defs.map(({ part, def }) => {
+      const wg = new THREE.Group();
+      wg.name = `wall-${def.name}`;
+      const key = /wall_?(\d+)$/.exec(leafOf(part))?.[1];
+      const tag = key === undefined ? undefined : new RegExp(`(^|_)wall_?${key}(_|$)`);
+      const mine = nodes.filter((o) => isPart(labelOf(o), part) || tag?.test(leafOf(labelOf(o))));
+      // attach() keeps world transforms; skip children of a node that moves anyway, and ceiling parts
+      for (const o of mine) if (!ceilingNodes.includes(o) && !mine.includes(o.parent as THREE.Object3D)) wg.attach(o);
+      group.add(wg);
+      return { def, group: wg as THREE.Object3D };
+    });
+    const ceilBox = ceilingNodes.reduce((b, o) => b.expandByObject(o), new THREE.Box3());
+    const wallTop: number = settings.wallTop ?? (ceilBox.isEmpty() ? box.max.y : ceilBox.min.y);
+
+    // mirror: the runtime's one mirror material (env capture at mirrorAt), as the Three.js rooms use it
+    let mirror: THREE.MeshStandardMaterial | undefined, mirrorAt: V3 | undefined;
+    const m0 = (settings.mirrors ?? [])[0]; // shortcut: first item only, the runtime has one mirror
+    if (m0) {
+      const parts: string[] = m0.kind === 'environment' ? m0.meshes : [m0.part];
+      mirror = new THREE.MeshStandardMaterial({ color: m0.color ?? '#ffffff', roughness: 0.02, metalness: 1 });
+      mirror.name = 'mirror';
+      for (const o of parts.flatMap(find)) o.traverse((x) => { if ((x as THREE.Mesh).isMesh) (x as THREE.Mesh).material = mirror!; });
+      mirrorAt = m0.kind === 'environment'
+        ? m0.at
+        : new THREE.Vector3(0, 0, 0.03).applyQuaternion(new THREE.Quaternion().fromArray(m0.quaternion)).add(new THREE.Vector3(...m0.position)).toArray() as V3;
+    }
+
+    const pp = settings.postprocessing ?? {}, env = settings.environment ?? {}, ren = settings.renderer ?? {};
+    const render: BuiltRoom['render'] = {
+      toneMapping: TONE[ren.toneMapping], shadowType: SHADOW[ren.shadowMap?.type],
+      // no AO section (or enabled:false) = no AO, as VIEW builds it only when the file has the section
+      ao: pp.ao && pp.ao.enabled !== false ? { ...pp.ao } : { intensity: 0 },
+      envSize: env.size, envBounces: env.bounces, envNeutral: env.neutral,
+    };
+
+    // reference scan: bundle PLY in session world; matrix = converted room JSON `transform` (worldToRoom)
+    const ref = settings.reference as { url: string; matrix?: number[] } | undefined;
     const cam = settings.cameras ?? {};
-    const env = settings.environment ?? {};
     const photos: PhotoPose[] = (cam.photos ?? []).map((p: PhotoPose) => ({ ...p, url: appURL(p.url) }));
+    const floor = settings.walk?.floor;
     return {
-      group, lights, walls: [], ceiling: [], wallTop: box.max.y,
-      exposure: settings.renderer?.toneMappingExposure,
-      walkable: () => true,
+      group, lights, walls, ceiling: ceilingNodes, wallTop,
+      exposure: ren.toneMappingExposure,
+      bloom: pp.bloom ? { strength: pp.bloom.strength ?? 0, radius: pp.bloom.radius ?? 0, threshold: pp.bloom.threshold ?? 0 } : undefined,
+      render,
+      // without `walk.floor`: the floor part's footprint (axis-aligned), else anywhere
+      walkable: floor ? (x, z) => floorWalkable(floor, x, z)
+        : (x, z) => floorBox.isEmpty() || (x >= floorBox.min.x && x <= floorBox.max.x && z >= floorBox.min.z && z <= floorBox.max.z),
       camera: { orbit: cam.orbit ?? [c.x + 3, c.y + 2, c.z + 3] as V3, target: cam.target ?? c.toArray() as V3,
-        walk: [c.x, 1.6, c.z], walkLook: [c.x, 1.6, c.z - 1] },
-      environment: { center: env.center ?? c.toArray() as V3, intensity: env.intensity ?? 1 },
-      loadReference: async () => new THREE.Group(),
-      referenceKind: 'layout', referenceAvailable: false,
+        walk: cam.walk ?? [centre.x, 1.6, centre.z], walkLook: cam.walkLook ?? [centre.x, 1.6, centre.z - 1] },
+      environment: { center: env.center ?? c.toArray() as V3, intensity: env.intensity ?? 1, mirror, mirrorAt },
+      loadReference: async (onProgress) => {
+        if (!ref) return new THREE.Group();
+        const geo = await new PLYLoader().loadAsync(appURL(ref.url), (e) => e.total && onProgress?.(e.loaded / e.total));
+        if (ref.matrix) geo.applyMatrix4(new THREE.Matrix4().fromArray(ref.matrix));
+        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: geo.hasAttribute('color'), side: THREE.DoubleSide, toneMapped: false }));
+        mesh.name = 'bundle-scan';
+        const g = new THREE.Group();
+        g.add(mesh);
+        return g;
+      },
+      referenceKind: ref ? 'scan' : 'layout', referenceAvailable: !!ref,
       photos,
     };
   },
