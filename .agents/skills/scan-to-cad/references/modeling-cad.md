@@ -177,8 +177,7 @@ measurement that disagrees); write the reason and the measurement in `source/not
   or `.edges().group_by(bd.Axis.Z)[-1]` for different radii.
   Sectionals = base + arms + seat cushions with 6 mm gaps + back cushions tilted ~0.12 rad. Tilt with `bd.Rot`.
 - **Pillows**: a `bd.loft` of rectangles on `bd.Plane.XY.offset(z)`, the full face size at mid-thickness and smaller at each face, with a fillet, an ellipsoid mapped onto a square with pinched sides. A plain `bd.scale(bd.Sphere(r), by=(sx, sy, sz))` has no pinch. Lean against backs: a `bd.Rot` of about 0.3 rad, and face the camera's likely view, since an edge-on pillow reads as a sheet.
-- **Throws/blankets**: a band (`bd.offset(bd.Wire([spline]), amount=3)` extruded across, or `bd.thicken` of a surface) laid along a `bd.Spline` that follows the cushion surfaces (seat → cushion front → top → behind), plus a few low-frequency sine folds. Draw the drape as a `bd.Spline` over the cushion surfaces (seat, cushion
-  front, top, behind), make a band with `bd.offset(bd.Wire([curve]), amount=3)`, then `bd.make_face`
+- **Throws/blankets**: a band (`bd.offset(bd.Wire([spline]), amount=3)` extruded across, or `bd.thicken` of a surface) laid along a `bd.Spline` that follows the cushion surfaces (seat → cushion front → top → behind), plus a few low-frequency sine folds. Draw the drape as a `bd.Spline` over those surfaces, make a band with `bd.offset(bd.Wire([curve]), amount=3)`, then `bd.make_face`
   if needed and `bd.extrude(band, amount=w / 2, both=True)`. Add a few low folds with control points.
   Or make a surface with `bd.Face.make_surface_from_curves(a, b)` and `bd.thicken(face, amount)`.
   A thin rectangle swept along a spline gave an invalid solid in the probe: do not use it.
@@ -346,7 +345,7 @@ A fit needs one of these physical reasons, and no other:
 3. A recessed fixture in its ceiling or wall cut.
 4. A mounted join inside one object: one part seated in a part of the same object that it is fixed to
    (a base, flange, socket, hinge or bracket). A part pushed into a wall slab or into another object is
-   never reason 4. A join deeper than the seat the part needs is a fault, so `volume_mm3` is checked.
+   never reason 4. A join deeper than its fixing needs is a fault, so `volume_mm3` is checked.
 
 In `source/notes.md`, list each fit with its reason number and its `volume_mm3`. A pair with none of these
 reasons is not a fit.
