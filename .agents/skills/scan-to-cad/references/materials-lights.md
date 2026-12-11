@@ -143,6 +143,7 @@ When `castShadow` is true, a `shadow` object is required: `mapSize` [w, h], `bia
 Placement rules:
 
 - Put lights where the real fixtures are. Read positions from the photos and the shell dimensions, in room meters. [lights_from_photos.py](../../scan-to-threejs/scripts/lights_from_photos.py) finds ceiling fixtures seen from two or more photos.
+- The script's output is the default position of each ceiling fixture part it finds and of that fixture's lights. Run it before placing them. A different position needs a measured reason (a scan or matched-photo measurement that disagrees with the script); write the reason and the measurement in `source/notes.md`. A position from judgement alone keeps the script value.
 - Recessed ceiling fixtures: a SpotLight at the fixture pointing straight down, about 25 cd, angle about 55 degrees (0.96 rad), penumbra 0.9, decay 2.
 - Lamps, sconces, pendant shades: a PointLight inside the shade, warm color. Make the shade geometry emissive (`pbr = pbr.override(emissive="#ffd9a0", emissive_intensity=...)`) so it reads as lit.
 - Windows and daylight: a RectAreaLight at the opening facing in, or a DirectionalLight with a far target, cool color. Window glass is a transmissive material.

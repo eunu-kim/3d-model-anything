@@ -45,6 +45,8 @@ Establish the floor, wall planes, openings, ceiling steps and object dimensions 
 
 Read [modeling.md](../scan-to-threejs/references/modeling.md) for geometry, materials and wall cutaways; read [advanced-modeling.md](../scan-to-threejs/references/advanced-modeling.md) for detailed modeling and performance. They are the method. Write their geometry with [modeling-cad.md](references/modeling-cad.md), and their materials, textures and lights with [materials-lights.md](references/materials-lights.md). Match the user's requested fidelity. For a detailed reconstruction, compare silhouettes, construction, material scale, surface graphics and lighting at the intended viewing distance. RoomPlan boxes are bounds, not finished furniture. Use the full build123d vocabulary the shape needs: sweeps, revolves, lofts, fillets, chamfers, offsets and booleans.
 
+Ceiling fixtures: when [lights_from_photos.py](../scan-to-threejs/scripts/lights_from_photos.py) reports a fixture, its position is the default position of that fixture part and of its lights. Put them elsewhere only for a measured reason (a scan or matched-photo measurement that disagrees), and write that reason with the measurement in `source/notes.md`. materials-lights.md §8 has the rule.
+
 Prepare photos in the converted room's array order with [prepare_photos.py](../scan-to-threejs/scripts/prepare_photos.py). Preserve the camera pose and intrinsics; see the format reference for sensor orientation. Use the matched-camera tools ([cmp.sh](../scan-to-threejs/scripts/cmp.sh), [cmp_photo.sh](../scan-to-threejs/scripts/cmp_photo.sh), [capture_env.sh](../scan-to-threejs/scripts/capture_env.sh)) on the viewer room `cad-glb` (see "Viewer files"):
 
 ```sh
@@ -94,6 +96,12 @@ The viewer room `cad-glb` reads one folder: `data/web-assets/cad-glb/` of the pr
 
 Write into the run folder: `room.glb`, `scene-settings.json`, and `source/` (every build123d script and every texture PNG you wrote). When reference assets are intentionally absent, leave out the scan file and write `"reference": false`; Scan and Overlay are then off. Preserve photo poses for comparison tooling. Check the exported GLB (part count, bounds against the measured room size, floor at zero, textured materials carrying images), the settings fields against the rules, the relevant viewer modes (Rebuilt, Scan, Overlay, Layout, cutaway, walk) and browser errors. Include matched-camera evidence and explain which details are measured, modeled or approximate. House assembly uses validated placements, not a hard-coded example floor plan.
 
+Before delivering, verify in this order:
+
+1. List the labelled parts whose solids share volume with each other or with a wall slab or shell part beyond a small tolerance ([modeling-cad.md §16](references/modeling-cad.md)). Fix each pair, or keep it with its reason in `source/notes.md`. Pairs meant to overlap (wall slab corners) are named as fits, not ignored.
+2. Render the photo cameras with `cmp_photo.sh` after the last export. For each object you report as built, open a render of a photo that shows it and confirm it is visible there.
+3. Write the delivery claim from those renders, not from the code. An object that the code places but the render does not show is not built. Report it as hidden, with the part that hides it.
+
 ## Pitfalls
 
 - A boolean or fuse returns a shape with no label or material. Set label and material after the last operation.
@@ -102,3 +110,4 @@ Write into the run folder: `room.glb`, `scene-settings.json`, and `source/` (eve
 - Texture UV scale follows the face, so set repeat per material and check it on the largest face first.
 - A material without textures is exported as plain color. Do not expect a texture the script did not attach.
 - Do not trust a build that ran. Open the comparison images before saying a surface is right.
+- A part pushed into a wall or across a neighbor builds without error and can hide other parts. The overlap check of "Delivery" finds it.
