@@ -98,8 +98,8 @@ Write into the run folder: `room.glb`, `scene-settings.json`, and `source/` (eve
 
 Before delivering, verify in this order:
 
-1. Run `cad model interference "$ID" --json --min-volume 1000` with a `--fit` for each pair meant to overlap ([modeling-cad.md §16](references/modeling-cad.md)). Name each fit by the exact label path the result prints: wall slab corners, or one object's own assembly twice for the joins inside it. Never name a wall group or the room root. Fix each remaining overlap, or keep it as a fit with its reason in `source/notes.md`.
-2. Render the photo cameras with `cmp_photo.sh` after the last export. For each object you report as built, open a render of a photo that shows it and confirm it is visible there.
+1. Run `cad model interference "$ID" --json --min-volume 1000` with a `--fit` for each part pair meant to overlap ([modeling-cad.md §16](references/modeling-cad.md)). It finds overlaps; it does not decide which shape is wrong. A fit names two different parts by the exact label paths the result prints and needs one of the physical reasons of modeling-cad.md §16. Never name an assembly against itself, a wall group or the room root. Never move a measured object or change a measured size to clear an overlap. Fix the shape that the photos show wrong. If the photos do not show which one is wrong, report the overlap as uncertainty, as "Measure, model, compare" says.
+2. Render the photo cameras with `cmp_photo.sh` after the last export. For each object you report as built, open a render of a photo that shows it. Compare it with the photo at the viewing distance: position, size, facing, silhouette, construction, material scale, surface graphics and lighting. Fix the largest discrepancy and render again.
 3. Write the delivery claim from those renders, not from the code. An object that the code places but the render does not show is not built. Report it as hidden, with the part that hides it.
 
 ## Pitfalls
@@ -107,7 +107,7 @@ Before delivering, verify in this order:
 - A boolean or fuse returns a shape with no label or material. Set label and material after the last operation.
 - The exported color factor is the material's own `pbr` color. A color set on the part after the material wins over it.
 - Two children of one parent with the same label stop the build. Opening ids keep sibling labels apart.
-- Texture UV scale follows the face, so set repeat per material and check it on the largest face first.
+- UVs are meters with `normalize_uvs = False` (modeling.md §6): one repeat gives the same tiles per meter on every object. Check it on the largest face first.
 - A material without textures is exported as plain color. Do not expect a texture the script did not attach.
 - Do not trust a build that ran. Open the comparison images before saying a surface is right.
-- A part pushed into a wall or across a neighbor builds without error and can hide other parts. The overlap check of "Delivery" finds it, also inside a moved wall assembly (probed on a real scan-room build, modeling-cad.md §15).
+- A part pushed into a wall or across a neighbor builds without error and can hide other parts. The overlap check of "Delivery" finds it, also inside a moved wall assembly (probed on a real scan-room build, modeling-cad.md §15). A finding is not a reason to move a measured object (modeling-cad.md §16).

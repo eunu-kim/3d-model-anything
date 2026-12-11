@@ -39,10 +39,10 @@ Typical starting values (adjust against the photo):
 | fabric, carpet, leather | 0 | 0.8-0.95 | tint a gray map by color |
 | stone, concrete | 0 | 0.6-0.9 | |
 | brushed or polished metal | 1 | 0.2-0.5 | |
-| glass | 0 | 0.0-0.1 | transmission 0.8-1, ior 1.5 |
+| glass | 0 | 0.0-0.1 | alpha: tinted color, `opacity` low, no transmission (section 11) |
 | mirror | 1 | 0.0-0.05 | see section 9 |
 | diffusing shade (fabric, paper, frosted or opal glass), emissive panel | 0 | 0.9 | emissive set, see section 8 |
-| clear or fluted glass shade | 0 | 0.0-0.1 | the glass row, no emissive or a faint one, see section 8 |
+| clear or fluted glass shade | 0 | 0.0-0.1 | the glass row (alpha), emissive set, see section 8 |
 
 Metalness is nearly always 0 or 1. Mixed values read as a mistake.
 
@@ -74,9 +74,9 @@ pbr = PbrProperties.create("surface", color="#ffffff", metalness=0.0, roughness=
 pbr.maps.color = data_uri(color_img)
 pbr.maps.normal = data_uri(normal_img)
 pbr.maps.roughness = data_uri(rough_img)
-pbr.texture_repeat = (3, 3)      # tiles across the face
+pbr.texture_repeat = (3, 3)      # tiles per meter
 pbr.texture_rotation = 0         # degrees
-pbr.normalize_uvs = True         # True: the image spans each face once, then repeat applies
+pbr.normalize_uvs = False        # False: UVs in meters, so repeat 3 = 3 tiles per meter on every object (modeling.md §6)
 ```
 
 Maps come from two sources. Draw them with Pillow (section 4), or download CC0 PBR maps with [fetch_textures.py](../../scan-to-threejs/scripts/fetch_textures.py) (`search`, `sheet` to look before choosing, `get <dir> name=site:asset[:neutral]`; it needs network access). Fabrics, carpet and leather use the `:neutral` grayscale color map tinted by `pbr` color; wood and stone keep their color maps. Load the downloaded JPEG with Pillow and attach it as a data URI.
@@ -111,8 +111,9 @@ Picture content (pictures, labels, screens) comes from rectified photo crops. Pa
 
 ## 6. Texture scale and orientation
 
-- With `normalize_uvs = True` each face spans the image once, and repeat is the tile count across that face: repeat = face size / real unit size. Check the largest faces.
-- With `normalize_uvs = False` UVs are meters across a planar face, multiplied by repeat. Repeat 1 means one image per meter. Use this where one pattern must run continuously over several faces at one scale.
+- UVs are in meters, as in modeling.md §6: with `normalize_uvs = False` UVs are meters across a planar face, multiplied by repeat, so a repeat of 3 means 3 tiles per meter on every object regardless of size. Repeat 1 means one image per meter. This is the default for every pattern and finish.
+- With `normalize_uvs = True` each face spans the image once. Use it only for an image that covers one face once (section 5).
+- Check the largest faces.
 - On a vertical face the image top is up. On a horizontal face the image top is the far side (+Y in cad). Rotate by 90 degrees where the pattern must run the other way.
 - A cylinder wraps once around, with a closed seam.
 - Pick repeat so one pattern unit is as large as in the photo. Count units along a visible edge in the comparison image.
@@ -147,11 +148,12 @@ Placement rules:
 - The script's output is the default position of each ceiling fixture part it finds and of that fixture's lights. Run it before placing them. A different position needs a measured reason (a scan or matched-photo measurement that disagrees with the script); write the reason and the measurement in `source/notes.md`. A position from judgement alone keeps the script value.
 - Recessed ceiling fixtures: a SpotLight at the fixture pointing straight down, about 25 cd, angle about 55 degrees (0.96 rad), penumbra 0.9, decay 2.
 - Lamps, sconces, pendant and ceiling shades: a PointLight inside the shade, warm color. Then choose by the shade in the photo:
+  - Make shades emissive (modeling.md §7). Use HDR emissive values against the bloom threshold of section 9 (advanced-modeling.md "Parallel build": neon x6, softbox faces about 5).
   - Diffusing shade (fabric, paper, frosted or opal glass; the bulb does not show through it): make the shade geometry emissive (`pbr = pbr.override(emissive="#ffd9a0", emissive_intensity=...)`) so it reads as lit.
-  - Clear or fluted glass shade (the bulb, the inner wall or the far side shows through it): the shade takes the glass row of section 1: transmission, ior, low roughness, no emissive or a faint one. Emissive on glass covers the transmission, and the shade reads as an opaque glowing solid. The glow comes from a small emissive bulb part that sits fully inside the shade, clear of its inner wall, plus the PointLight. `cad model interference` must show no overlap between bulb and shade; do not hide one with a fit.
-  - Ribs, flutes and facets that show at room distance are geometry: a revolve profile that carries them, or ribs patterned around the axis. A normal map barely reads through transmission, and emissive light ignores it.
+  - Clear or fluted glass shade (the bulb, the inner wall or the far side shows through it): alpha tinted glass, the glass row of section 1: tinted color, low roughness, `opacity` below 1, no transmission. Make it emissive, low enough that the bulb and ribs still show through it. The bulb glows inside: a small emissive bulb part that sits fully inside the shade, clear of its inner wall, plus the PointLight. `cad model interference` must show no overlap between bulb and shade; do not hide one with a fit. Transmission only as section 11 allows.
+  - Ribs, flutes and facets that show at room distance are geometry: a revolve profile that carries them, or ribs patterned around the axis. A normal map barely reads through glass, and emissive light ignores it.
   - Build a shade as a hollow revolved shell (modeling-cad.md "Turned things"), not as a scaled sphere.
-- Windows and daylight: a RectAreaLight at the opening facing in, or a DirectionalLight with a far target, cool color. Window glass is a transmissive material.
+- Windows and daylight: a RectAreaLight at the opening facing in, or a DirectionalLight with a far target, cool color. Window glass is alpha glass (section 1 glass row).
 - Add one low HemisphereLight as fill, so no surface is black. Keep its ground color neutral: a warm one tints the ceiling.
 - Two shadowed spots plus one shadowed point light is plenty (modeling.md §7). Light count dominates frame time (modeling-cad.md §14).
 - Match the light color to the photo: a warm fixture is a warm light.
@@ -164,7 +166,7 @@ Field names are the ones in SKILL.md "Viewer files". Lengths are meters.
 - Shadows: `renderer.shadowMap` `{"enabled": true, "type": "PCFShadowMap", "autoUpdate": false, "renderOnce": true}` (nothing moves; the runtime draws them once, `packages/room-runtime/lighting.ts`). `shadows` maps a part label to `[cast, receive]`; a part not listed casts and receives.
 - `environment`: the room itself, `{"recipe": "cube-capture-pmrem", "center": [x, y, z], "intensity": 1}` at the room center. It gives warm bounce light from the room's own surfaces and works far better than a generic studio environment. Optional: `size` (cube size, default 256), `bounces` (each recapture adds one bounce of indirect light), `neutral` with `neutralSaturationAbove` (leave saturated colored lights out of the capture).
 - Ambient occlusion: `postprocessing.ao` `{"radius": 0.35, "intensity": 1}`. AO is off unless `intensity` is above 0. Optional: `distanceExponent`, `thickness`, `scale`, `samples`, `halfRes`, `denoise`.
-- Bloom: `postprocessing.bloom` `{"strength", "radius", "threshold"}` with a high threshold (about 4.5, scene-linear), so only HDR emissive surfaces glow. Lit walls stay under it. `postprocessing.bloomResolutionScale` lowers its cost.
+- Bloom: `postprocessing.bloom` `{"strength", "radius", "threshold"}` with a high threshold (about 4.5, scene-linear), so only HDR emissive surfaces glow (neon x6, softbox faces about 5). Lit walls stay under it. `postprocessing.bloomResolutionScale` lowers its cost.
 - Mirrors: `mirrors` is a list. Each item has `kind`:
   - `"plane"`: `part` (the mirror part label), `shape` ("circle" or "rect"), `position`, `quaternion`, `color`, `textureSize` [w, h], and `radius` (circle) or `width` and `height` (rect).
   - `"environment"`: `meshes` (part labels that reflect a cube captured at one point), `at` [x, y, z], `size` (integer).
@@ -185,6 +187,6 @@ Material and light do not fix wrong shapes. Fix geometry first, then material, t
 - Fuse results lose label, color and material. Set them after the last operation.
 - A file path as a map value crashes the export. Attach data URIs.
 - Do not hide a wrong shape with a texture. Fix geometry first, then material, then light.
-- Transmission re-renders the scene each frame. Use opacity below 1 for bottles, bins and lids when the comparison shows the same look. Where the photo shows refraction or a see-through glass shape, keep transmission and pay its cost elsewhere (fewer lights, smaller maps). Do not replace it with a visibly worse opaque or emissive look.
+- Transmission re-renders the scene each frame. Prefer alpha (`opacity` below 1, no transmission) for glass, bottles, bins and lids when the comparisons show equivalent appearance (advanced-modeling.md "transmission is expensive"). Keep transmission only where refraction is necessary for fidelity: a matched comparison shows alpha visibly worse. Then retain it and optimize its cost (fewer lights, smaller maps) rather than replacing it with visibly inferior glass.
 - Brightness errors usually come from exposure, environment intensity or hemisphere fill, not from every material color.
 - A settings file that breaks a rule of section 8 is rejected whole. Reread the fields of each light and mirror before finishing.

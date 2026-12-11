@@ -149,7 +149,7 @@ trim = bd.sweep(profile, path=path, transition=bd.Transition.RIGHT)
   down the right jamb. Crown and baseboard: along the wall. Tray ceiling: closed rectangle at the
   perimeter ceiling height. Orient `s` and `t` as in modeling.md §3, checked by one capture.
 - Curved profile parts: `bd.Line`, `bd.ThreePointArc`, `bd.RadiusArc` joined in `bd.Wire([...])`.
-  A cove has its arc center away from the corner, otherwise it bulges.
+  A cove has its arc center away from the corner, at (r, -r) for a crown profile, otherwise it bulges.
 - A hard edge needs no repeated point: a polyline corner stays sharp. Solids need no DoubleSide.
 
 ## 4. Wall-mounted things
@@ -166,8 +166,10 @@ cutaway hides it with the wall (§8). Picture and mirror frames: closed-path swe
 
 ## 5. Furniture recipes
 
-Use the RoomPlan box as bounds. The shape comes from the photos. Build each piece with its front
-toward local -Y, then place it from the room JSON object:
+Use the RoomPlan box as bounds. The box gives position, footprint, height and facing (house-capture.md
+"Objects → furniture"); confirm the facing with a photo. The shape comes from the photos. Build each piece with its
+front toward local -Y, then place free-standing pieces by footprint from the top view, at the room JSON
+object:
 
 ```python
 piece = bd.Pos(*cad_pt(obj["center"])) * bd.Rot(0, 0, math.degrees(obj["rotY"])) * piece
@@ -175,11 +177,18 @@ piece = bd.Pos(*cad_pt(obj["center"])) * bd.Rot(0, 0, math.degrees(obj["rotY"]))
 
 (`center` is the box center: offset the piece by half its height if you built it from the floor.)
 
+Check the footprint in the top-view plan capture (`cmp.sh plan`) and the alignment in Overlay (§8). A
+measured position and size stay where the scan put them. A different place needs a measured reason (a
+scan or matched-photo measurement that disagrees); write the reason and the measurement in
+`source/notes.md`.
+
 - **Upholstery:** `bd.fillet(bd.Box(...).edges(), radius)`. Pick edges with `.edges().filter_by(bd.Axis.Z)`
   or `.edges().group_by(bd.Axis.Z)[-1]` for different radii. Sectionals: base, arms, seat cushions with
   6 mm gaps, back cushions tilted about 0.12 rad (`bd.Rot`).
-- **Pillows:** `bd.scale(bd.Sphere(r), by=(sx, sy, sz))`, or a `bd.loft` of rectangles on
-  `bd.Plane.XY.offset(z)` with a fillet. Lean them about 0.3 rad and face them to the likely view.
+- **Pillows:** an ellipsoid with pinched sides: a `bd.loft` of rectangles on `bd.Plane.XY.offset(z)`,
+  the full face size at mid-thickness and smaller at each face, so the sides pinch to a thin seam, with a
+  fillet. A plain `bd.scale(bd.Sphere(r), by=(sx, sy, sz))` has no pinch. Lean them about 0.3 rad and
+  face them to the likely view, since an edge-on pillow reads as a sheet.
 - **Throws and blankets:** draw the drape as a `bd.Spline` over the cushion surfaces (seat, cushion
   front, top, behind), make a band with `bd.offset(bd.Wire([curve]), amount=3)`, then `bd.make_face`
   if needed and `bd.extrude(band, amount=w / 2, both=True)`. Add a few low folds with control points.
@@ -213,7 +222,8 @@ The viewer does the cutaway, walking and overlay. The model writes the data, in 
   row is run lengths that start blocked (the first may be 0), then walkable, blocked, and so on, summing
   to `cols`. Block cells under furniture footprints and outside the floor polygon. Eye height 1.6 m.
 - **Rebuilt / Scan / Overlay:** put the reference scan beside `room.glb` (SKILL.md "Viewer files").
-  Without a scan file the viewer shows the RoomPlan boxes of `room.json` as the reference.
+  Without a scan file the viewer shows the RoomPlan boxes of `room.json` as the reference. Overlay (the
+  scan at 45% opacity) is the quickest honest check of alignment.
 - **Neighbor rooms:** modeling.md uses single-sided inward planes that cut away on their own. A solid
   has no single side. Build each neighbor wall as its own wall compound and list it in `walls` with
   `n` into the neighbor room. The cutaway then hides it whenever the camera is behind it.
@@ -298,8 +308,10 @@ advanced-modeling.md "performance budget" and "Interactive viewer performance" h
 - Light count dominates frame time: about 8-9 lights per room, the shadowed key lights plus a few item
   lights. Small glow lights go; emissive surfaces and bloom carry them. A/B removed lights against
   photos. Keep the full rig in the source so it can be restored.
-- Transmission re-renders the scene each frame. Prefer opacity for bottles, bins and lids when the
-  comparison shows the same look. Keep transmission where fidelity needs it.
+- Transmission re-renders the scene each frame. Alpha (`opacity` below 1, no transmission) is the default
+  for glass, bottles, bins and lids when the comparisons show equivalent appearance. If refraction is
+  necessary for fidelity, retain it and optimize its cost rather than silently replacing it with visibly
+  inferior glass (materials-lights.md §11).
 - Clearcoat roughness below 0.05 under strong lights gives black frames. Anisotropy needs tangents:
   check the comparison image for black or NaN pixels before keeping it.
 - The viewer merges static meshes by material: `optimize()` in `demos/cad-glb/index.ts` calls the
@@ -338,7 +350,7 @@ Probed against `cad-0.11.22` (`wheels/cad/mop-v0.11.22-6`) with build123d from t
 | GLB node per labeled compound child (cutaway hides a wall compound) | not-probed |
 | `bd.Location` from a 4x4 house matrix | probed: TypeError, not used |
 | `house_loc(m)` of §11 (`bd.Plane(origin, x_dir, z_dir).location`) | probed-true: 4 points, 2 matrices, error < 1e-6 mm |
-| `cad model interference "$ID" --json --fit A B --min-volume V` (§16) | probed-true 2026-12-11 in the run image on a real scan-room build with moved sub-assemblies: a box planted 30 mm into a wall slab inside its wall assembly found, a box touching the slab not found, a wall-hung part pushed into its slab found, `--fit A A` on one object's assembly accepts only the joins inside it, a fit on a wall group hides the planted box. A few seconds |
+| `cad model interference "$ID" --json --fit A B --min-volume V` (§16) | probed-true 2026-12-11 in the run image on a real scan-room build with moved sub-assemblies: a box planted 30 mm into a wall slab inside its wall assembly found, a box touching the slab not found, a wall-hung part pushed into its slab found, `--fit A A` on one object's assembly accepts every join inside it (so it hides buried parts and is not used), a fit on a wall group hides the planted box. A few seconds |
 
 ## 16. Overlap check
 
@@ -351,25 +363,40 @@ are compared in room coordinates. It skips pairs whose boxes are apart and measu
 ```sh
 cad model interference "$ID" --json --min-volume 1000 \
   --fit "<root>/<wall-a>/<slab-a>" "<root>/<wall-b>/<slab-b>" \
-  --fit "<root>/<wall-a>/<object-assembly>" "<root>/<wall-a>/<object-assembly>"
+  --fit "<root>/<object>/<part-a>" "<root>/<object>/<part-b>"
 ```
 
 `--min-volume 1000` treats a shared volume of 1 cm³ or less as none. Contact is no overlap. The JSON lists
 each overlap in `measurements.overlaps` (`between`: the two label paths, `volume_mm3`) and each named fit
 apart in `measurements.fits`. The exit code is 1 while any overlap remains.
 
-Pairs meant to overlap are named as fits, never inferred. Name them by exact label path:
+The check is a finding tool. It shows where shapes share volume. It does not say which shape is wrong.
 
-- Copy each path from `between`. A path without `*` names that part, or every part of that assembly.
-- Name one object's own assembly twice (`--fit A A`) to accept the joins inside that object. Use the lowest
-  assembly that holds only that object's parts.
-- Name each pair of wall slabs that run past each other at a corner (§2), baseboard and crown runs that
-  meet in corners, and a recessed fixture in its ceiling cut.
-- Do not name a wall group, the room root, or any group that holds several objects. Such a fit hides every
-  part pushed into that wall's slab.
+Pairs meant to overlap are named as fits, never inferred. A fit is one pair of two different parts:
+
+- Copy each path from `between`. Name the two parts, not an assembly that holds them.
+- Never name one assembly against itself (`--fit A A`), a wall group, the room root, or any group that holds
+  several parts. Such a fit hides every buried part inside it.
 - Do not use `*` in a fit. A glob can match more parts than you meant.
 
-Fix each remaining overlap, or name it as a fit with its reason in `source/notes.md`.
+A fit needs one of these physical reasons, and no other:
+
+1. Wall slabs that run past each other at a corner (§2).
+2. Baseboard, crown and other trim runs that meet in a corner.
+3. A recessed fixture in its ceiling or wall cut.
+4. A mounted join: one part seated in the part it is fixed to in the real object (a base, flange, socket,
+   hinge or bracket), no deeper than the photos show.
+
+In `source/notes.md`, list each fit with its reason number and its `volume_mm3`. A pair with none of these
+reasons is not a fit.
+
+An overlap that is not a fit:
+
+- Between two measured objects (each placed from the room JSON or a scan measurement): never move either
+  object and never change a measured size to clear it. Find the shape that is wrong in the photos and fix
+  that shape. If the photos do not show which shape is wrong, keep the overlap and report it as uncertainty
+  in `source/notes.md` and in the delivery claim (SKILL.md "Measure, model, compare").
+- Any other overlap: fix the shape or place that the photos show wrong.
 
 Then look at each listed part in the matched-camera render of the photos that show it (SKILL.md
 "Delivery").
