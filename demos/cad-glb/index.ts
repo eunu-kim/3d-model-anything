@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { appURL } from '../../apps/room-viewer/src/asset-base';
-import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import type { BuiltRoom, PhotoPose, RoomModule, V3 } from '../../packages/room-runtime/types';
 import type { WallDef } from '../../packages/room-runtime/walls';
@@ -9,13 +8,13 @@ import type { WallDef } from '../../packages/room-runtime/walls';
 // Experiment (078): a room that scan-to-cad built as a GLB plus scene-settings.json, served from
 // /cad-glb/. The GLB root node already carries the cad frame (-90 deg X, 0.001 scale): used as-is.
 // Settings are metres, +Y up (CONTRACT/ref/scene_settings.py). Every BuiltRoom field is filled from them.
-// Part-label convention (the skill's labels survive in node.userData.name; `/` is stripped from node.name):
-//   shell/wall_<N>   wall slab N; any part whose leaf label has a `wall<N>` or `wall_<N>` token
-//                    (baseboard_wall1, wall3_shelf, wall_0_ledge) hides with it in the cutaway
-//   shell/floor      floor; its footprint is the walk area when settings have no `walk.floor`
-//   ceiling*         every part whose leaf label starts with `ceiling` hides above wallTop
-// settings `walls`/`ceiling`/`wallTop`/`walk` (contract fields) win over the label convention.
-// Extra key (not in the contract): `reference: {url, matrix?}` = bundle PLY and its worldToRoom matrix (column-major 16).
+// Names as scan-to-cad SKILL.md "Viewer files" defines them (labels survive in node.userData.name; `/` is stripped from node.name):
+//   files in /cad-glb/: room.glb, scene-settings.json, photos/NNNN.jpg, reference.glb (scan, room coords), room.json (layout)
+//   settings: walls[{part,...}] + ceiling[labels] + wallTop (a wall part is the wall compound, mounted things inside it),
+//   shadows {part label: [cast, receive]}, physics {part label: tag} -> userData.physics, mirrors, postprocessing.ao/bloom,
+//   environment.size/bounces/neutral, renderer.shadowMap, walk.floor, cameras.walk/walkLook.
+// Fallback when `walls` is absent (label convention): leaf label `wall-<N>` (or `wall_<N>`) is a wall slab, parts with a
+// `wall-<N>` token hang on it; leaf `floor` gives the walk footprint; leaf starting `ceiling` hides above wallTop.
 type Light = Record<string, any> & { type: string };
 
 function makeLight(l: Light): THREE.Light {
@@ -92,6 +91,11 @@ export const cadGlb: RoomModule = {
       if (settings.objectOverrides?.[id]?.renderOrder !== undefined) m.renderOrder = settings.objectOverrides[id].renderOrder;
     });
 
+    // shadows keyed by part label (skill) overrides the default for every mesh under that part; physics tag per part label
+    for (const [label, [cast, receive]] of Object.entries<[boolean, boolean]>(settings.shadows ?? {}))
+      find(label).forEach((o) => o.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh) { m.castShadow = shadowsOn && cast; m.receiveShadow = shadowsOn && receive; } }));
+    for (const [label, tag] of Object.entries(settings.physics ?? {})) find(label).forEach((o) => { o.userData.physics = tag; });
+
     RectAreaLightUniformsLib.init();
     const lights = new THREE.Group();
     for (const l of settings.lights ?? []) {
@@ -112,7 +116,7 @@ export const cadGlb: RoomModule = {
     }
     if (!settings.walls) {
       // shortcut: axis-aligned slabs only (thin horizontal extent along x or z); upgrade by writing `walls` in the settings
-      for (const o of nodes.filter((n) => /^wall_?\d+$/.test(leafOf(labelOf(n))))) {
+      for (const o of nodes.filter((n) => /^wall[-_]?\d+$/.test(leafOf(labelOf(n))))) {
         const b = new THREE.Box3().setFromObject(o), s = b.getSize(new THREE.Vector3()), m = b.getCenter(new THREE.Vector3());
         const alongX = s.x >= s.z, t = alongX ? s.z : s.x;
         const n = alongX ? new THREE.Vector3(0, 0, Math.sign(centre.z - m.z) || 1) : new THREE.Vector3(Math.sign(centre.x - m.x) || 1, 0, 0);
@@ -125,8 +129,8 @@ export const cadGlb: RoomModule = {
     const walls = defs.map(({ part, def }) => {
       const wg = new THREE.Group();
       wg.name = `wall-${def.name}`;
-      const key = /wall_?(\d+)$/.exec(leafOf(part))?.[1];
-      const tag = key === undefined ? undefined : new RegExp(`(^|_)wall_?${key}(_|$)`);
+      const key = /wall[-_]?(\d+)$/.exec(leafOf(part))?.[1];
+      const tag = key === undefined ? undefined : new RegExp(`(^|[-_])wall[-_]?${key}([-_]|$)`);
       const mine = nodes.filter((o) => isPart(labelOf(o), part) || tag?.test(leafOf(labelOf(o))));
       // attach() keeps world transforms; skip children of a node that moves anyway, and ceiling parts
       for (const o of mine) if (!ceilingNodes.includes(o) && !mine.includes(o.parent as THREE.Object3D)) wg.attach(o);
@@ -157,8 +161,11 @@ export const cadGlb: RoomModule = {
       envSize: env.size, envBounces: env.bounces, envNeutral: env.neutral,
     };
 
-    // reference scan: bundle PLY in session world; matrix = converted room JSON `transform` (worldToRoom)
-    const ref = settings.reference as { url: string; matrix?: number[] } | undefined;
+    // reference.glb (scan, room coordinates) and room.json (layout) sit beside room.glb; absent = not available.
+    // A missing file can answer 200 with the SPA page, so test the content type.
+    const exists = async (u: string) => { const r = await fetch(appURL(u), { method: 'HEAD' }).catch(() => null); return !!r?.ok && !(r.headers.get('content-type') ?? '').includes('text/html'); };
+    const hasRef = await exists('/cad-glb/reference.glb');
+    const layout = (await exists('/cad-glb/room.json')) ? await (await fetch(appURL('/cad-glb/room.json'))).json() : undefined;
     const cam = settings.cameras ?? {};
     const photos: PhotoPose[] = (cam.photos ?? []).map((p: PhotoPose) => ({ ...p, url: appURL(p.url) }));
     const floor = settings.walk?.floor;
@@ -173,17 +180,20 @@ export const cadGlb: RoomModule = {
       camera: { orbit: cam.orbit ?? [c.x + 3, c.y + 2, c.z + 3] as V3, target: cam.target ?? c.toArray() as V3,
         walk: cam.walk ?? [centre.x, 1.6, centre.z], walkLook: cam.walkLook ?? [centre.x, 1.6, centre.z - 1] },
       environment: { center: env.center ?? c.toArray() as V3, intensity: env.intensity ?? 1, mirror, mirrorAt },
+      layout: layout && { polygon: layout.polygon, walls: layout.walls, objects: layout.objects, note: layout.note },
       loadReference: async (onProgress) => {
-        if (!ref) return new THREE.Group();
-        const geo = await new PLYLoader().loadAsync(appURL(ref.url), (e) => e.total && onProgress?.(e.loaded / e.total));
-        if (ref.matrix) geo.applyMatrix4(new THREE.Matrix4().fromArray(ref.matrix));
-        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: geo.hasAttribute('color'), side: THREE.DoubleSide, toneMapped: false }));
-        mesh.name = 'bundle-scan';
-        const g = new THREE.Group();
-        g.add(mesh);
-        return g;
+        if (!hasRef) return new THREE.Group();
+        const ref = (await new GLTFLoader().loadAsync(appURL('/cad-glb/reference.glb'), (e) => e.total && onProgress?.(e.loaded / e.total))).scene;
+        // scan materials are baked: unlit, as the Three.js path does
+        ref.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh) return;
+          const old = m.material as THREE.MeshStandardMaterial;
+          m.material = new THREE.MeshBasicMaterial({ map: old.map, color: old.map ? 0xffffff : old.color, vertexColors: !!m.geometry.getAttribute('color'), side: THREE.DoubleSide, toneMapped: false });
+        });
+        return ref;
       },
-      referenceKind: ref ? 'scan' : 'layout', referenceAvailable: !!ref,
+      referenceKind: 'scan', referenceAvailable: hasRef,
       photos,
     };
   },
