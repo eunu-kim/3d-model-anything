@@ -338,56 +338,38 @@ Probed against `cad-0.11.22` (`wheels/cad/mop-v0.11.22-6`) with build123d from t
 | GLB node per labeled compound child (cutaway hides a wall compound) | not-probed |
 | `bd.Location` from a 4x4 house matrix | probed: TypeError, not used |
 | `house_loc(m)` of §11 (`bd.Plane(origin, x_dir, z_dir).location`) | probed-true: 4 points, 2 matrices, error < 1e-6 mm |
-| `from cad.build123d import overlap_volume`, `shape.bounding_box(optimal=False)`, §16 `overlaps()` | probed-true 2026-12-11: 101 parts, one part pushed into a wall slab found, a flush part not found, corner slab overlaps excluded as fits, 3.7 s cold |
-| `cad model interference "$ID" --fit A B --min-volume V` (the same measure over a whole document) | not-probed: the host cad server stalled at kernel load |
+| `cad model interference "$ID" --json --fit A B --min-volume V` (§16) | probed-true 2026-12-11 in the run image on a real scan-room build with moved sub-assemblies: a box planted 30 mm into a wall slab inside its wall assembly found, a box touching the slab not found, a wall-hung part pushed into its slab found, `--fit A A` on one object's assembly accepts only the joins inside it, a fit on a wall group hides the planted box. A few seconds |
 
 ## 16. Overlap check
 
 Two labelled parts that share volume hide each other: a part pushed into a wall slab, or turned across a
 neighbor, can block what a photo shows behind it. A build that runs does not find this. Before delivery,
-list every pair of labelled parts, and every part against the wall slabs and the shell, whose solids share
-more than a small tolerance (1 cm³ below). Fix each pair, or keep it with its reason in `source/notes.md`.
+run the cad interference check on the built document (cad skill `references/inspection-and-validation.md`,
+"Interference"). It places every part where the document places it, so parts inside moved sub-assemblies
+are compared in room coordinates. It skips pairs whose boxes are apart and measures the rest on the solids.
 
-Pairs meant to overlap are named, never inferred: wall slabs that run past each other at corners (§2),
-baseboard and crown runs that meet in corners, a recessed fixture in its ceiling cut. Contact is no overlap.
-
-`overlap_volume` is the kernel's exact common volume (cad skill `references/inspection-and-validation.md`,
-"Interference"). The bounding-box test skips the Boolean for pairs with air between their boxes, so about
-100 parts take a few seconds. `cad model interference "$ID" --fit A B` gives the same verdict over a whole
-document. Call the room's build function (not the `@model` handle) to get the assembly:
-
-```python
-import itertools
-from cad.build123d import overlap_volume
-
-def labelled_parts(node, path=""):
-    """Leaf parts of an assembly, keyed by label path (a wall compound's slab is wall-1/slab)."""
-    here = f"{path}/{node.label}" if path else (node.label or "")
-    kids = list(getattr(node, "children", ()) or ())
-    if not kids:
-        return [(here, node)]
-    return [p for k in kids for p in labelled_parts(k, here)]
-
-def overlaps(room, tol_mm3=1000.0, fits=()):
-    """Pairs of labelled parts sharing more than tol_mm3. fits: (a, b) label-path substrings meant to overlap."""
-    parts = labelled_parts(room)
-    boxes = {n: s.bounding_box(optimal=False) for n, s in parts}
-    hits = []
-    for (na, a), (nb, b) in itertools.combinations(parts, 2):
-        A, B = boxes[na], boxes[nb]
-        if (A.min.X >= B.max.X or B.min.X >= A.max.X or A.min.Y >= B.max.Y or
-                B.min.Y >= A.max.Y or A.min.Z >= B.max.Z or B.min.Z >= A.max.Z):
-            continue  # boxes apart: no shared volume, skip the Boolean
-        if any(f in na and g in nb or g in na and f in nb for f, g in fits):
-            continue
-        v = overlap_volume(a, b)
-        if v > tol_mm3:
-            hits.append((na, nb, round(v)))
-    return hits
-
-for a, b, v in overlaps(build_room(), fits=[("wall-", "wall-")]):
-    print(f"{a} x {b}: {v} mm3")
+```sh
+cad model interference "$ID" --json --min-volume 1000 \
+  --fit "<root>/<wall-a>/<slab-a>" "<root>/<wall-b>/<slab-b>" \
+  --fit "<root>/<wall-a>/<object-assembly>" "<root>/<wall-a>/<object-assembly>"
 ```
+
+`--min-volume 1000` treats a shared volume of 1 cm³ or less as none. Contact is no overlap. The JSON lists
+each overlap in `measurements.overlaps` (`between`: the two label paths, `volume_mm3`) and each named fit
+apart in `measurements.fits`. The exit code is 1 while any overlap remains.
+
+Pairs meant to overlap are named as fits, never inferred. Name them by exact label path:
+
+- Copy each path from `between`. A path without `*` names that part, or every part of that assembly.
+- Name one object's own assembly twice (`--fit A A`) to accept the joins inside that object. Use the lowest
+  assembly that holds only that object's parts.
+- Name each pair of wall slabs that run past each other at a corner (§2), baseboard and crown runs that
+  meet in corners, and a recessed fixture in its ceiling cut.
+- Do not name a wall group, the room root, or any group that holds several objects. Such a fit hides every
+  part pushed into that wall's slab.
+- Do not use `*` in a fit. A glob can match more parts than you meant.
+
+Fix each remaining overlap, or name it as a fit with its reason in `source/notes.md`.
 
 Then look at each listed part in the matched-camera render of the photos that show it (SKILL.md
 "Delivery").

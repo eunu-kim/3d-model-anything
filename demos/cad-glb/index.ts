@@ -180,6 +180,7 @@ export const cadGlb: RoomModule = {
         r.userData.noMerge = true;
         group.add(r); group.updateMatrixWorld(true);
         const glass = find(m.part);
+        if (!glass.length) console.warn(`cad-glb: mirror part "${m.part}" matches no node; the Reflector stays on the room root and the cutaway does not hide it`);
         glass.forEach((o) => { o.visible = false; }); // the GLB glass would z-fight the Reflector
         glass[0]?.parent?.attach(r); // hangs on the wall that carries the glass, world pose kept
       } else if (!mirror) {

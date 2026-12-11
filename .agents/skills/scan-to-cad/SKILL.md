@@ -98,7 +98,7 @@ Write into the run folder: `room.glb`, `scene-settings.json`, and `source/` (eve
 
 Before delivering, verify in this order:
 
-1. List the labelled parts whose solids share volume with each other or with a wall slab or shell part beyond a small tolerance ([modeling-cad.md §16](references/modeling-cad.md)). Fix each pair, or keep it with its reason in `source/notes.md`. Pairs meant to overlap (wall slab corners) are named as fits, not ignored.
+1. Run `cad model interference "$ID" --json --min-volume 1000` with a `--fit` for each pair meant to overlap ([modeling-cad.md §16](references/modeling-cad.md)). Name each fit by the exact label path the result prints: wall slab corners, or one object's own assembly twice for the joins inside it. Never name a wall group or the room root. Fix each remaining overlap, or keep it as a fit with its reason in `source/notes.md`.
 2. Render the photo cameras with `cmp_photo.sh` after the last export. For each object you report as built, open a render of a photo that shows it and confirm it is visible there.
 3. Write the delivery claim from those renders, not from the code. An object that the code places but the render does not show is not built. Report it as hidden, with the part that hides it.
 
@@ -110,4 +110,4 @@ Before delivering, verify in this order:
 - Texture UV scale follows the face, so set repeat per material and check it on the largest face first.
 - A material without textures is exported as plain color. Do not expect a texture the script did not attach.
 - Do not trust a build that ran. Open the comparison images before saying a surface is right.
-- A part pushed into a wall or across a neighbor builds without error and can hide other parts. The overlap check of "Delivery" finds it.
+- A part pushed into a wall or across a neighbor builds without error and can hide other parts. The overlap check of "Delivery" finds it, also inside a moved wall assembly (probed on a real scan-room build, modeling-cad.md §15).
