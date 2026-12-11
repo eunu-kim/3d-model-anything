@@ -1,72 +1,102 @@
 ---
 name: scan-to-cad
-description: Rebuild a room from a 3D Model Anything iPhone export (bundle, RoomPlan JSON, posed photos) as CAD geometry with textured PBR materials and lights. Output is a GLB plus scene-settings.json, compared to the photos with the matched-camera tools.
+description: Rebuild editable rooms as CAD (build123d + cad) from 3D Model Anything iPhone exports, RoomPlan JSON, or GLB/glTF scans. Same scope as scan-to-threejs: scan-based reconstruction and photo-guided refinement of modeled spaces. Output is a GLB with PBR materials plus scene-settings.json.
 ---
 
 # Scan to CAD
 
-Use captured geometry as measurement evidence and posed photos as visual evidence. Build the room in build123d with the `cad` tool, give every surface a material (color, roughness, textures), place lights, then compare against the photos and fix the largest difference. The finished room is judged by how it looks next to the photos at the photo camera, not by a passing build.
+Use captured geometry as measurement evidence and posed photos as visual evidence. Build editable geometry, then compare it against those inputs. Conversion produces a measured baseline; detailed reconstruction requires modeling and visual review.
 
-Read the CAD grammar first: `/opt/text-to-cad/skills/cad/SKILL.md` (build123d, `@model`, `cad run`, `cad model export`, labels, materials). This skill adds only the room-specific order of work. Vocabulary-neutral helpers live in the sibling skill and are used by path, never copied:
+This skill is [scan-to-threejs](../scan-to-threejs/SKILL.md) with one change: geometry is written in build123d with the `cad` tool instead of Three.js. Every input, helper, check and quality bar of that skill holds here. Its vocabulary-neutral files are used from their place, by the links below. The CAD form of each Three.js call is in [modeling-cad.md](references/modeling-cad.md). Materials, textures, lights and render settings are in [materials-lights.md](references/materials-lights.md).
 
-| Need | File |
-|---|---|
-| Bundle and photo format | [house-capture.md](../scan-to-threejs/references/house-capture.md) |
-| Bundle to room measurements | [bundle_to_room.py](../scan-to-threejs/scripts/bundle_to_room.py), [bundle_plan.py](../scan-to-threejs/scripts/bundle_plan.py) |
-| Photos in room array order | [prepare_photos.py](../scan-to-threejs/scripts/prepare_photos.py) |
-| Scan GLB measurements | [measure_scan.mjs](../scan-to-threejs/scripts/measure_scan.mjs) |
-| Matched-camera captures | [cap.sh](../scan-to-threejs/scripts/cap.sh), [cmp.sh](../scan-to-threejs/scripts/cmp.sh), [cmp_photo.sh](../scan-to-threejs/scripts/cmp_photo.sh), [capture_env.sh](../scan-to-threejs/scripts/capture_env.sh) |
-| Materials, textures, lights | [materials-lights.md](references/materials-lights.md) |
+Read the CAD grammar first: `/opt/text-to-cad/skills/cad/SKILL.md` (build123d, `@model`, `cad run`, `cad model export`, labels, materials) and its `references/build123d-modeling.md`.
 
-Do not read the Three.js modeling references of the sibling skill. They describe another vocabulary.
+## Inputs and coordinates
 
-## Frames and units
+Read [house-capture.md](../scan-to-threejs/references/house-capture.md) for iPhone exports. The app's display name is 3D Model Anything; existing `house-capture/*` format identifiers and file layouts remain unchanged.
 
-- Meters, +Y up, floor at zero in every file this skill writes for the viewer.
-- The `cad` tool works in millimeters with +Z up. Build in cad units. The exported GLB root already carries the rotation to +Y up and the scale to meters, so `room.glb` arrives in room coordinates. A cad point (x, y, z) mm appears in the GLB as (x/1000, z/1000, -y/1000) m.
-- Write scene-settings.json in GLB coordinates (meters, +Y up). Do not convert again.
-- Keep one transform from scan frame to room frame. Apply it to geometry, photo poses and lights alike. Never infer alignment between sessions from room names.
+- For `house.json`, use [house_to_rooms.py](../scan-to-threejs/scripts/house_to_rooms.py) to select active scans and resolve placement (its tests: [test_house_import.py](../scan-to-threejs/scripts/test_house_import.py)). Separate sessions do not necessarily share a world frame.
+- For a session or shared-room bundle containing `manifest.json`, use [bundle_to_room.py](../scan-to-threejs/scripts/bundle_to_room.py) and [bundle_plan.py](../scan-to-threejs/scripts/bundle_plan.py). Preserve original room indices; a single-room export need not use index zero.
+- For GLB/glTF, use [measure_scan.mjs](../scan-to-threejs/scripts/measure_scan.mjs). Preserve original files and texture coordinates.
+- Raw RoomPlan JSON supplies walls/openings and object bounds; it does not imply that photos or depth are present.
+- Depth-enabled bundles and saved LiDAR meshes: [reconstruct_bundle.py](../scan-to-threejs/scripts/reconstruct_bundle.py) builds the colored reference scan. [mesh_probe.py](../scan-to-threejs/scripts/mesh_probe.py) measures it inside a box. [photos_for.py](../scan-to-threejs/scripts/photos_for.py) lists the best photos of a point. [lights_from_photos.py](../scan-to-threejs/scripts/lights_from_photos.py) finds ceiling fixtures.
 
-## Runtime
+Record room count, photo count, scan units and what each photo shows. Use meters, +Y up and floor zero for every file the viewer reads. Retain session-to-room and room-to-house transforms. Apply the same transformations to geometry, photo poses, lights and reference layers. Never infer session alignment from matching room names.
 
-- The `cad` tool is on the path. No display server is needed: `cad run` works without Xvfb.
-- The first `cad run` in a fresh container loads the CAD kernel and takes about 28 s. Later runs of the same file take under a second when nothing changed. Plan for one cold start, not one per script.
-- Start the server once with `cad server start` in the background, and stop it when done. Stopping the server does not stop the container.
-- Keep each script small. A long single script is slow to fix. Split the shell and each object into separate `@model` functions or files and join them in one top-level assembly.
-- Memory is capped. Build repeated parts once and place copies. Avoid very fine fillets and booleans on many small parts.
+The `cad` tool works in millimeters with +Z up. Build in cad units. The exported GLB root carries the rotation to +Y up and the scale to meters, so `room.glb` arrives in room coordinates. A cad point (x, y, z) mm is (x/1000, z/1000, -y/1000) m in the GLB. Write `scene-settings.json` in GLB coordinates; do not convert again. modeling-cad.md §1 has the conversion.
 
-## Order of work
+## Project setup
 
-1. **Read the bundle.** Use the helpers in the table. Record room count, photo count, scan units and what each photo shows. Keep original room indices.
-2. **Dimensions.** Establish the floor, wall planes, openings, ceiling levels and steps, and object footprints before any detail. Use scan measurements and several photos. Write uncertain values down as uncertain instead of inventing them. Put the numbers in one module-level table in the source, in millimeters.
-3. **Shell in CAD.** Build floor, walls, ceiling, openings, casings, baseboards, mouldings and level changes as labeled parts. Cut openings through walls with booleans, not paint. Overlap wall ends at corners so no gap shows. Give every part a stable label: the label is the part's identity in the GLB. Label each wall opening and its casing `opening-<id>` and `casing-<id>`, with a short word `<id>` unique within its wall.
-4. **Objects in CAD.** Build fixed and loose objects as separate labeled parts at their measured footprints and heights. Scan boxes are bounds, not finished shapes: model the real silhouette from photos. Give thin things real thickness.
-5. **Texture PNGs.** Draw pattern, normal and roughness images with Pillow and numpy, and crop picture images from bundle photos. Attach each to its material as described in [materials-lights.md](references/materials-lights.md). Write the PNG files into `source/` next to the scripts, and attach them to the material as data URIs.
-6. **Lights.** Write `scene-settings.json` with renderer, environment and lights at the real fixture positions. Format and rules are in [materials-lights.md](references/materials-lights.md).
-7. **Photo comparison.** Photo poses come from the converted room JSON's `photos` array (`bundle_to_room.py`), already in room coordinates: apply the same scan-to-room transform as for geometry. The viewer serves `cad-glb` from the project in `/work/source` (layout: [project-layout.md](../scan-to-threejs/references/project-layout.md)). Its room module reads everything from `/work/source/data/web-assets/cad-glb/`:
-   - `room.glb` and `scene-settings.json`: copy both there from `/work` after every export.
-   - `photos/NNNN.jpg`: write the upright JPEGs there directly, `prepare_photos.py <bundle> <room JSON> /work/source/data/web-assets/cad-glb/photos` (the folder must not exist yet). Photo N is the Nth entry of the room JSON `photos`.
-   - `cameras.photos` in `scene-settings.json`: one entry per photo, in that order, `{"url": "/cad-glb/photos/NNNN.jpg", "position", "forward", "up", "fovY", "aspect"}`, the fields copied from the room JSON (the `PhotoPose` type in `packages/room-runtime/types.ts`).
+Read [project-layout.md](../scan-to-threejs/references/project-layout.md) for the companion viewer and commands. Its public office is an optional worked example, not the dimensions or quality requirement for another person's room. In an existing project, adapt to its conventions rather than copying over its application.
 
-   Start the viewer once from `/work/source` in the background: `npm run dev` (port 5188), and stop it when done. The room id is `cad-glb`. Then run the matched-camera tools from `/work/source`, with `PHOTO_DIR` set to the photos folder above:
+Keep new personal captures and generated comparisons ignored by Git. The public demo explicitly includes selected office model assets; that is not permission to publish other captures. Set `S` to the sibling skill's actual `scripts` directory (`../scan-to-threejs/scripts`) and run helper commands from the target project.
+
+CAD runtime:
+
+- `cad` is on the path. `cad run` needs no display server.
+- The first `cad run` in a fresh container loads the CAD kernel (about 28 s). Later runs of an unchanged file take under a second. Start the server once with `cad server start` in the background, and stop it when done.
+- Split the room into small files: shell, each area, each item, joined by one top-level assembly. modeling-cad.md §10 and §12 give the layout. A long single script is slow to fix.
+- Put the measured numbers in one module-level table in millimeters.
+- Build repeated parts once and place copies.
+
+## Measure, model, compare
+
+Establish the floor, wall planes, openings, ceiling steps and object dimensions before adding detail. Use orthographic scan renders ([cap.sh](../scan-to-threejs/scripts/cap.sh), [ortho.py](../scan-to-threejs/scripts/ortho.py)) and multiple photos to resolve ambiguous shapes. Record uncertainty rather than inventing measurements. Every wall opening needs an `id` (short word, unique within its wall); see modeling-cad.md §2.
+
+Read [modeling.md](../scan-to-threejs/references/modeling.md) for geometry, materials and wall cutaways; read [advanced-modeling.md](../scan-to-threejs/references/advanced-modeling.md) for detailed modeling and performance. They are the method. Write their geometry with [modeling-cad.md](references/modeling-cad.md), and their materials, textures and lights with [materials-lights.md](references/materials-lights.md). Match the user's requested fidelity. For a detailed reconstruction, compare silhouettes, construction, material scale, surface graphics and lighting at the intended viewing distance. RoomPlan boxes are bounds, not finished furniture. Use the full build123d vocabulary the shape needs: sweeps, revolves, lofts, fillets, chamfers, offsets and booleans.
+
+Prepare photos in the converted room's array order with [prepare_photos.py](../scan-to-threejs/scripts/prepare_photos.py). Preserve the camera pose and intrinsics; see the format reference for sensor orientation. Use the matched-camera tools ([cmp.sh](../scan-to-threejs/scripts/cmp.sh), [cmp_photo.sh](../scan-to-threejs/scripts/cmp_photo.sh), [capture_env.sh](../scan-to-threejs/scripts/capture_env.sh)) on the viewer room `cad-glb` (see "Viewer files"):
 
 ```sh
-PHOTO_DIR=/work/source/data/web-assets/cad-glb/photos CAP_URL=http://localhost:5188 "$S/cmp_photo.sh" cad-glb 0 3 7
+CAP_URL=http://localhost:5188 "$S/cmp.sh" plan 'room=cad-glb&view=top&ppm=110'
+PHOTO_DIR=data/web-assets/cad-glb/photos CAP_URL=http://localhost:5188 "$S/cmp_photo.sh" cad-glb 0 13 26
 ```
 
-   `S` is the sibling skill's `scripts` directory. Results are written to `data/captures/` of the project (`ph-cad-glb-N-cmp.jpg`). These tools capture and stitch images; they do not judge similarity. Look at each result. Do not crop by black pixels: empty regions are evidence and cropping changes framing.
-8. **Fix.** List concrete differences: position, size, color, texture scale, brightness, shadows. Fix the largest one, rebuild, compare again. Repeat until the largest remaining difference is small or the budget is spent. Say which details are measured, modeled or approximate.
-9. **Outputs.** Write into the run folder:
-   - `room.glb` (`cad model export "$ID" room.glb`, textures embedded)
-   - `scene-settings.json` (version 1, follows the field rules in section 8 of [materials-lights.md](references/materials-lights.md); a file that breaks one is rejected whole)
-   - `source/` (every build123d script and every texture PNG you wrote)
+These tools capture and stitch comparisons; they do not evaluate similarity. Inspect the results, identify concrete discrepancies (shape, position, size, color, texture scale, brightness, shadows), fix the largest, and repeat. Do not crop by non-black pixels: empty scan regions are evidence and cropping changes framing. Set `CAP_PYTHON` if Pillow is installed in another Python environment.
 
-   Check the exported GLB: part count, bounds against the measured room size, floor at zero, and that textured materials carry images.
+Preserve visual quality while optimizing: favor reused parts, merged static meshes and idle rendering. Compare before/after full-quality images. Independently verify functionality and appearance; a build passing does not establish visual accuracy.
+
+## Viewer files
+
+The viewer room `cad-glb` reads one folder: `data/web-assets/cad-glb/` of the project (served at `/cad-glb/`). Start the viewer once from the project root in the background (`npm run dev`, port 5188) and stop it when done. After every export, copy there:
+
+| File | Content |
+|---|---|
+| `room.glb` | `cad model export "$ID" room.glb`, textures embedded |
+| `scene-settings.json` | the fields below |
+| `photos/NNNN.jpg` | `prepare_photos.py <bundle> <room JSON> data/web-assets/cad-glb/photos` (new folder). Photo N is the Nth entry of the room JSON `photos` |
+| `reference.glb` | the reference scan in room coordinates (`reconstruct_bundle.py` output or the GLB scan), for Scan and Overlay. Absent: no reference |
+| `room.json` | the converted room JSON, for the overhead plan layout |
+
+`scene-settings.json` is version 1, meters, +Y up, right-handed. The rules are `CONTRACT/ref/scene_settings.py`; a file that breaks one is rejected whole. The field names, with the `BuiltRoom` field (`packages/room-runtime/types.ts`) each replaces:
+
+| Field | Replaces | Section |
+|---|---|---|
+| `version` (1), `units` ("metre"), `up` ("+Y"), `handedness` ("right") | | required |
+| `lights` | `lights` | materials-lights.md §8 |
+| `renderer` {`toneMapping`, `toneMappingExposure`, `outputColorSpace`, `background`, `shadowMap` {`enabled`, `type`, `autoUpdate`, `renderOnce`}} | `render.toneMapping`, `exposure`, `render.shadowType` | materials-lights.md §9 |
+| `environment` {`recipe`, `center`, `intensity`, `size`, `bounces`, `neutral`, `neutralSaturationAbove`} | `environment.center`, `environment.intensity`, `render.envSize`, `render.envBounces`, `render.envNeutral` | materials-lights.md §9 |
+| `mirrors` [{`kind`: "plane" or "environment", ...}] | `environment.mirror`, `environment.mirrorAt` | materials-lights.md §9 |
+| `postprocessing.ao` {`radius`, `distanceExponent`, `thickness`, `scale`, `samples`, `intensity`, `halfRes`, `denoise`} | `render.ao` | materials-lights.md §9 |
+| `postprocessing.bloom` {`strength`, `radius`, `threshold`}, `postprocessing.bloomResolutionScale` | `bloom` | materials-lights.md §9 |
+| `shadows` {part label: [cast, receive]} | per-mesh shadow flags | materials-lights.md §9 |
+| `cameras` {`orbit`, `target`, `viewerFov`, `near`, `walk`, `walkLook`, `photos`} | `camera`, `photos` | below, modeling-cad.md §8 |
+| `walls` [{`part`, `origin`, `u`, `n`, `length`}], `ceiling` [labels], `wallTop` | `walls`, `ceiling`, `wallTop` (cutaway) | modeling-cad.md §8 |
+| `walk.floor` {`origin`, `du`, `dv`, `cols`, `rows`, `cells`} | `walkable()` | modeling-cad.md §8 |
+| `physics` {part label: tag} | `userData.physics` | modeling-cad.md §13 |
+| `materialOverrides`, `objectOverrides` | | optional |
+
+`cameras.photos`: one entry per photo, in room JSON order, `{"url": "/cad-glb/photos/NNNN.jpg", "position", "forward", "up", "fovY", "aspect"}`, the fields copied from the room JSON (`PhotoPose`).
+
+## Delivery
+
+Write into the run folder: `room.glb`, `scene-settings.json`, and `source/` (every build123d script and every texture PNG you wrote). Leave out `reference.glb` when reference assets are intentionally absent. Preserve photo poses for comparison tooling. Check the exported GLB (part count, bounds against the measured room size, floor at zero, textured materials carrying images), the settings fields against the rules, the relevant viewer modes (Rebuilt, Scan, Overlay, Layout, cutaway, walk) and browser errors. Include matched-camera evidence and explain which details are measured, modeled or approximate. House assembly uses validated placements, not a hard-coded example floor plan.
 
 ## Pitfalls
 
 - A boolean or fuse returns a shape with no label or material. Set label and material after the last operation.
 - The exported color factor is the material's own `pbr` color. A color set on the part after the material wins over it.
+- Two children of one parent with the same label stop the build. Opening ids keep sibling labels apart.
 - Texture UV scale follows the face, so set repeat per material and check it on the largest face first.
 - A material without textures is exported as plain color. Do not expect a texture the script did not attach.
 - Do not trust a build that ran. Open the comparison images before saying a surface is right.

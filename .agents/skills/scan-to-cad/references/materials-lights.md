@@ -47,7 +47,7 @@ Metalness is nearly always 0 or 1. Mixed values read as a mistake.
 
 ## 2. Color values from the scan
 
-- Scan colors are darker than the real surface because the capture lighting is baked in. Sample the color from the scan, brighten by about 1.3 to 1.4, then nudge toward the photo.
+- Scan colors are darker than the real surface because the capture lighting is baked in. Sample the color from the scan (`ortho.py sample` on an orthographic capture, [ortho.py](../../scan-to-threejs/scripts/ortho.py)), brighten by about 1.3 to 1.4, then nudge toward the photo.
 - Judge color in the comparison image, with the lights on. A color that looks right as a flat swatch can look wrong lit.
 - Give each distinct surface its own material. Reuse one material object for every part that shares a finish, so repeat and color stay consistent.
 
@@ -78,6 +78,8 @@ pbr.texture_rotation = 0         # degrees
 pbr.normalize_uvs = True         # True: the image spans each face once, then repeat applies
 ```
 
+Maps come from two sources. Draw them with Pillow (section 4), or download CC0 PBR maps with [fetch_textures.py](../../scan-to-threejs/scripts/fetch_textures.py) (`search`, `sheet` to look before choosing, `get <dir> name=site:asset[:neutral]`; it needs network access). Fabrics, carpet and leather use the `:neutral` grayscale color map tinted by `pbr` color; wood and stone keep their color maps. Load the downloaded JPEG with Pillow and attach it as a data URI.
+
 Attach data URIs only: a file path as a map value crashes the export. A map not attached is not exported. A material with no maps exports exactly as a plain color material. Embedded images grow the GLB: keep each map 512 to 1024 px, and share one map between parts.
 
 ## 4. Drawing PNGs with Pillow
@@ -103,7 +105,7 @@ For pictures, labels, signs, screens and other printed or drawn surfaces whose c
 4. Apply it as `maps.color` on a thin slab or face of the real size, with `normalize_uvs = True` and repeat (1, 1) so the image spans the face once.
 5. Photo content carries baked lighting. Do not brighten it twice.
 
-Use only the bundle's photos as image sources. Do not fetch images from the network.
+Picture content (pictures, labels, screens) comes from the bundle's photos only. Remove baked shadows and seam bands from repeating crops, and do not stretch a whole-object photo across unrelated geometry.
 
 ## 6. Texture scale and orientation
 
@@ -138,41 +140,35 @@ When `castShadow` is true, a `shadow` object is required: `mapSize` [w, h], `bia
 
 Placement rules:
 
-- Put lights where the real fixtures are. Read positions from the photos and the shell dimensions, in room meters.
+- Put lights where the real fixtures are. Read positions from the photos and the shell dimensions, in room meters. [lights_from_photos.py](../../scan-to-threejs/scripts/lights_from_photos.py) finds ceiling fixtures seen from two or more photos.
 - Recessed ceiling fixtures: a SpotLight at the fixture pointing straight down, about 25 cd, angle about 55 degrees (0.96 rad), penumbra 0.9, decay 2.
 - Lamps, sconces, pendant shades: a PointLight inside the shade, warm color. Make the shade geometry emissive (`pbr = pbr.override(emissive="#ffd9a0", emissive_intensity=...)`) so it reads as lit.
 - Windows and daylight: a RectAreaLight at the opening facing in, or a DirectionalLight with a far target, cool color. Window glass is a transmissive material.
-- Add one low HemisphereLight as fill, sky and ground colors near the wall and floor colors, so no surface is black.
-- Use at most two shadowed spots plus one shadowed point light. More costs time and gains little.
+- Add one low HemisphereLight as fill, so no surface is black. Keep its ground color neutral: a warm one tints the ceiling.
+- Use at most two shadowed spots plus one shadowed point light. More costs time and gains little. Keep the whole rig near 8 to 9 lights (modeling-cad.md §14).
 - Match the light color to the photo: a warm fixture is a warm light.
 
 ## 9. Rendering settings
 
-Set in `renderer`, `environment` and `postprocessing`:
+Field names are the ones in SKILL.md "Viewer files". Lengths are meters.
 
-- Tone mapping `AgX`, exposure near 1, then adjust exposure until overall brightness matches the photo. Output color space `srgb`.
-- Shadows on, `PCFShadowMap`, rendered once because nothing moves (`autoUpdate: false`, `renderOnce: true`).
-- Environment: use the room itself (`recipe: cube-capture-pmrem`, `center` at the room center, `intensity` about 1). It gives warm bounce light from the room's own surfaces and works far better than a generic studio environment.
-- Ambient occlusion in `postprocessing` with radius about 0.35 m.
-- Mirrors: the optional `mirrors` list holds items of two kinds. `plane`: `part`, `shape` (`circle` or `rect`), `position`, `quaternion`, `color`, `textureSize` [w, h], and `radius` or `width` and `height`. `environment`: `meshes` (part names), `at` [x, y, z], `size` (integer). The mirror surface is metalness 1, roughness near 0.
-- The comparison viewer reads only `lights`, `cameras`, `environment.center` and `intensity`, and `renderer.toneMappingExposure`. The other render keys are for the product viewer and show no change in the comparison images.
+- `renderer`: `toneMapping` "AgX", `toneMappingExposure` near 1, then adjust it per room until overall brightness matches the photos. `outputColorSpace` "srgb".
+- Shadows: `renderer.shadowMap` `{"enabled": true, "type": "PCFShadowMap", "autoUpdate": false, "renderOnce": true}` (nothing moves, so draw them once). `shadows` maps a part label to `[cast, receive]`; a part not listed casts and receives.
+- `environment`: the room itself, `{"recipe": "cube-capture-pmrem", "center": [x, y, z], "intensity": 1}` at the room center. It gives warm bounce light from the room's own surfaces and works far better than a generic studio environment. Optional: `size` (cube size, default 256), `bounces` (each recapture adds one bounce of indirect light), `neutral` with `neutralSaturationAbove` (leave saturated colored lights out of the capture).
+- Ambient occlusion: `postprocessing.ao` `{"radius": 0.35, "intensity": 1}`. AO is off unless `intensity` is above 0. Optional: `distanceExponent`, `thickness`, `scale`, `samples`, `halfRes`, `denoise`.
+- Bloom: `postprocessing.bloom` `{"strength", "radius", "threshold"}` with a high threshold (about 4.5, scene-linear), so only HDR emissive surfaces glow. Lit walls stay under it. `postprocessing.bloomResolutionScale` lowers its cost.
+- Mirrors: `mirrors` is a list. Each item has `kind`:
+  - `"plane"`: `part` (the mirror part label), `shape` ("circle" or "rect"), `position`, `quaternion`, `color`, `textureSize` [w, h], and `radius` (circle) or `width` and `height` (rect).
+  - `"environment"`: `meshes` (part labels that reflect a cube captured at one point), `at` [x, y, z], `size` (integer).
+
+  The mirror surface is metalness 1, roughness near 0.
+- Cameras: `cameras.orbit` and `cameras.target` for the default view, `viewerFov`, `near`, and `photos` (SKILL.md "Viewer files").
+- The reference scan is drawn unlit with its own photographed colors. Do not light or brighten it.
 - Never judge brightness from one photo. Compare at least three photo cameras.
 
 ## 10. Shape details that carry the look
 
-Material and light do not fix wrong shapes. In CAD:
-
-- **Walls and openings.** A doorway reaching the floor is a notch in the wall, not a hole inside it. An opening above the floor is a hole. An arched head is a semicircle of radius half the width. Casings are separate parts. The baseboard stops at the doorway.
-- **Corners.** Extend each wall past its end so adjacent walls overlap. At an outside corner (L-shaped rooms) extending pokes into the room: do not extend there, or cap the end with the wall material.
-- **Mouldings.** Build crown, baseboard, panel moulding and casings by sweeping a 2D profile along a path. Repeat a profile point to make a hard edge. A hollow cove curves with its center away from the corner, otherwise it bulges.
-- **Ceiling steps.** A soffit is a box along the walls that report the lower height. Take its depth from photos and step it with the wall jogs.
-- **Wall-attached objects.** Build in a local frame (+X along the wall, +Z up, +Y into the room), then place on the wall. Name them after the wall so they can be hidden with it.
-- **Doorways between rooms.** Put a threshold slab inside the wall thickness so no black strip shows.
-- **Upholstery.** Filleted boxes, seat cushions with about 6 mm gaps, back cushions tilted about 0.12 rad. Pillows are filleted slabs leaned against backs by about 0.3 rad, facing the likely view, because an edge-on pillow reads as a sheet.
-- **Turned shapes** (bowls, shades, stools, pedestals): revolve a profile. **Bent shapes** (arms, chair frames): sweep a circle along a path.
-- **Throws and blankets:** a thin sheet draped over the cushion surfaces with a few low folds.
-- **Clutter** (piles, books): seeded random scatter of simple solids in a region, denser toward a corner. Never hand-place dozens.
-- **Free-standing pieces:** place by footprint from the top view, rotated about the vertical axis so the front faces where the piece faces.
+Material and light do not fix wrong shapes. Fix geometry first, then material, then light. The shapes are in [modeling-cad.md](modeling-cad.md): walls and openings §2, mouldings §3, wall-attached objects §4, furniture §5, pitfalls §9.
 
 ## 11. Pitfalls
 
