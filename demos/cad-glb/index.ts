@@ -221,7 +221,7 @@ export const cadGlb: RoomModule = {
         ply.setCustomPropertyNameMapping({ coverage: ['coverage'], inroom: ['inroom'], class: ['class'] });
         const ref = refUrl.endsWith('.ply') ? plyReference(await ply.loadAsync(appURL(refUrl), progress))
           : (await new GLTFLoader().loadAsync(appURL(refUrl), progress)).scene;
-        // scan frame -> room frame: rotate about +Y by rotY, then move by offset (modeling-cad.md §1)
+        // scan frame -> room frame: rotate about +Y by rotY (= measured azimuth, so walls end at 0), then move by offset (modeling-cad.md §1)
         ref.rotation.y = settings.reference?.rotY ?? 0;
         if (settings.reference?.offset) ref.position.fromArray(settings.reference.offset);
         // scan materials are baked: unlit, as the Three.js path does

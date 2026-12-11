@@ -62,9 +62,10 @@ The exported GLB root carries the inverse, so the GLB is back in room meters. Pu
 in one module-level table in millimeters.
 
 A GLB/glTF scan is in its own frame. Move it into the room frame as modeling.md §1 does with
-`SCAN_OFFSET`. Run `measure_scan.mjs` on it. If the wall azimuth is not about 0, `rotY` is minus that
-angle in radians, so the walls run along the axes. With the scan center (cx, cz) and `floorY` it prints,
-in the scan's own axes, and r = `rotY`:
+`SCAN_OFFSET`. Run `measure_scan.mjs` on it. If the wall azimuth is not about 0, `rotY` is that
+angle in radians as it prints (plus, not minus), so the walls run along the axes: the viewer's
+`rotation.y = rotY` turns a wall at azimuth a to a - rotY. Take the scan center (cx, cz) as the midpoint of
+the printed X and Z wall planes, and `floorY` as printed, all in the scan's own axes. With r = `rotY`:
 
 ```text
 offset = (-(cx*cos r + cz*sin r), -floorY, -(-cx*sin r + cz*cos r))     # (-cx, -floorY, -cz) when r = 0
