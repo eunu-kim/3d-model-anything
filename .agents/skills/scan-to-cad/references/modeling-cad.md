@@ -164,8 +164,8 @@ cutaway hides it with the wall (§8). A closed-path `bd.sweep` sweeps a picture/
 
 ## 5. Furniture recipes
 
-Use the RoomPlan box as bounds. The box gives position, footprint, height and facing (local +z is usually the front; confirm with a photo). The shape comes from the photos. Build each piece with its
-front toward local -Y. Place free-standing pieces by footprint from the top view: `bd.Pos(*cad_pt(obj["center"])) * bd.Rot(0, 0, math.degrees(obj["rotY"])) * piece`, where rotY turns local -Y (the front) to face where the piece faces (`atan2(dx, dz)`).
+Use the RoomPlan box as bounds. The box gives position, footprint, height and facing (room JSON frame: local +z is usually the front; confirm with a photo). The shape comes from the photos. Build each piece with its
+front toward local -Y. Place free-standing pieces by footprint from the top view: `bd.Pos(*cad_pt(obj["center"])) * bd.Rot(0, 0, math.degrees(obj["rotY"])) * piece`, where rotY turns local -Y (the front) to face where the piece faces (`atan2(dx, dz)` of the facing direction in the room JSON frame). Two frames meet here. The room JSON frame is meters, +Y up, front at local +z, and rotY turns about +Y. The CAD frame is millimeters, +Z up, front at local -Y. `cad_pt` is a proper rotation, so the same rotY turns about cad +Z with the same sign: `bd.Rot(0, 0, +math.degrees(rotY))`, plus, not minus, as for the scan `rotY` of §1 (rot_check.mjs).
 
 (`center` is the box center: offset the piece by half its height if you built it from the floor.)
 
@@ -176,7 +176,7 @@ measurement that disagrees); write the reason and the measurement in `source/not
 - **Upholstery:** `bd.fillet(bd.Box(...).edges(), radius)`. Pick edges with `.edges().filter_by(bd.Axis.Z)`
   or `.edges().group_by(bd.Axis.Z)[-1]` for different radii.
   Sectionals = base + arms + seat cushions with 6 mm gaps + back cushions tilted ~0.12 rad. Tilt with `bd.Rot`.
-- **Pillows**: a `bd.loft` of rectangles on `bd.Plane.XY.offset(z)`, the full face size at mid-thickness and smaller at each face, with a fillet, an ellipsoid mapped onto a square with pinched sides. A plain `bd.scale(bd.Sphere(r), by=(sx, sy, sz))` has no pinch. Lean against backs: a `bd.Rot` of about 0.3 rad, and face the camera's likely view, since an edge-on pillow reads as a sheet.
+- **Pillows**: a `bd.loft` of rectangles on `bd.Plane.XY.offset(z)`, the full face size at mid-thickness and smaller at each face, with a fillet, an ellipsoid mapped onto a square with pinched sides. A plain `bd.scale(bd.Sphere(r), by=(sx, sy, sz))` has no pinch. Lean against backs: `bd.Rot(math.degrees(-0.3), 0, 0)` or close to it (about local X, top toward the back), and face the camera's likely view, since an edge-on pillow reads as a sheet.
 - **Throws/blankets**: a band (`bd.offset(bd.Wire([spline]), amount=3)` extruded across, or `bd.thicken` of a surface) laid along a `bd.Spline` that follows the cushion surfaces (seat → cushion front → top → behind), plus a few low-frequency sine folds. Draw the drape as a `bd.Spline` over those surfaces, make a band with `bd.offset(bd.Wire([curve]), amount=3)`, then `bd.make_face`
   if needed and `bd.extrude(band, amount=w / 2, both=True)`. Add a few low folds with control points.
   Or make a surface with `bd.Face.make_surface_from_curves(a, b)` and `bd.thicken(face, amount)`.
