@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { appURL } from '../../apps/room-viewer/src/asset-base';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
@@ -167,17 +168,26 @@ export const cadGlb: RoomModule = {
     const ceilBox = ceilingNodes.reduce((b, o) => b.expandByObject(o), new THREE.Box3());
     const wallTop: number = settings.wallTop ?? (ceilBox.isEmpty() ? box.max.y : ceilBox.min.y);
 
-    // mirror: the runtime's one mirror material (env capture at mirrorAt), as the Three.js rooms use it
+    // mirrors[]: kind "plane" = a flat Reflector on the glass (as the Three.js rooms build it); kind "environment" = the one
+    // cube-capture material at `at`. shortcut: the runtime has one cube mirror, so only the first environment item counts.
     let mirror: THREE.MeshStandardMaterial | undefined, mirrorAt: V3 | undefined;
-    const m0 = (settings.mirrors ?? [])[0]; // shortcut: first item only, the runtime has one mirror
-    if (m0) {
-      const parts: string[] = m0.kind === 'environment' ? m0.meshes : [m0.part];
-      mirror = new THREE.MeshStandardMaterial({ color: m0.color ?? '#ffffff', roughness: 0.02, metalness: 1 });
-      mirror.name = 'mirror';
-      for (const o of parts.flatMap(find)) o.traverse((x) => { if ((x as THREE.Mesh).isMesh) (x as THREE.Mesh).material = mirror!; });
-      mirrorAt = m0.kind === 'environment'
-        ? m0.at
-        : new THREE.Vector3(0, 0, 0.03).applyQuaternion(new THREE.Quaternion().fromArray(m0.quaternion)).add(new THREE.Vector3(...m0.position)).toArray() as V3;
+    for (const m of settings.mirrors ?? []) {
+      if (m.kind === 'plane') {
+        const geo = m.shape === 'circle' ? new THREE.CircleGeometry(m.radius, 48) : new THREE.PlaneGeometry(m.width, m.height);
+        const [tw, th] = m.textureSize;
+        const r = new Reflector(geo, { color: new THREE.Color(m.color ?? '#ffffff'), textureWidth: tw, textureHeight: th, clipBias: 0.003 });
+        r.position.fromArray(m.position); r.quaternion.fromArray(m.quaternion);
+        r.userData.noMerge = true;
+        group.add(r); group.updateMatrixWorld(true);
+        const glass = find(m.part);
+        glass.forEach((o) => { o.visible = false; }); // the GLB glass would z-fight the Reflector
+        glass[0]?.parent?.attach(r); // hangs on the wall that carries the glass, world pose kept
+      } else if (!mirror) {
+        mirror = new THREE.MeshStandardMaterial({ color: m.color ?? '#ffffff', roughness: 0.02, metalness: 1 });
+        mirror.name = 'mirror';
+        for (const o of (m.meshes as string[]).flatMap(find)) o.traverse((x) => { if ((x as THREE.Mesh).isMesh) (x as THREE.Mesh).material = mirror!; });
+        mirrorAt = m.at;
+      }
     }
 
     const pp = settings.postprocessing ?? {}, env = settings.environment ?? {}, ren = settings.renderer ?? {};
