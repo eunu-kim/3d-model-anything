@@ -41,7 +41,8 @@ Typical starting values (adjust against the photo):
 | brushed or polished metal | 1 | 0.2-0.5 | |
 | glass | 0 | 0.0-0.1 | transmission 0.8-1, ior 1.5 |
 | mirror | 1 | 0.0-0.05 | see section 9 |
-| light shade, emissive panel | 0 | 0.9 | emissive set, see section 8 |
+| diffusing shade (fabric, paper, frosted or opal glass), emissive panel | 0 | 0.9 | emissive set, see section 8 |
+| clear or fluted glass shade | 0 | 0.0-0.1 | the glass row, no emissive or a faint one, see section 8 |
 
 Metalness is nearly always 0 or 1. Mixed values read as a mistake.
 
@@ -145,7 +146,11 @@ Placement rules:
 - Put lights where the real fixtures are. Read positions from the photos and the shell dimensions, in room meters. [lights_from_photos.py](../../scan-to-threejs/scripts/lights_from_photos.py) finds ceiling fixtures seen from two or more photos.
 - The script's output is the default position of each ceiling fixture part it finds and of that fixture's lights. Run it before placing them. A different position needs a measured reason (a scan or matched-photo measurement that disagrees with the script); write the reason and the measurement in `source/notes.md`. A position from judgement alone keeps the script value.
 - Recessed ceiling fixtures: a SpotLight at the fixture pointing straight down, about 25 cd, angle about 55 degrees (0.96 rad), penumbra 0.9, decay 2.
-- Lamps, sconces, pendant shades: a PointLight inside the shade, warm color. Make the shade geometry emissive (`pbr = pbr.override(emissive="#ffd9a0", emissive_intensity=...)`) so it reads as lit.
+- Lamps, sconces, pendant and ceiling shades: a PointLight inside the shade, warm color. Then choose by the shade in the photo:
+  - Diffusing shade (fabric, paper, frosted or opal glass; the bulb does not show through it): make the shade geometry emissive (`pbr = pbr.override(emissive="#ffd9a0", emissive_intensity=...)`) so it reads as lit.
+  - Clear or fluted glass shade (the bulb, the inner wall or the far side shows through it): the shade takes the glass row of section 1: transmission, ior, low roughness, no emissive or a faint one. Emissive on glass covers the transmission, and the shade reads as an opaque glowing solid. The glow comes from a small emissive bulb part that sits fully inside the shade, clear of its inner wall, plus the PointLight. `cad model interference` must show no overlap between bulb and shade; do not hide one with a fit.
+  - Ribs, flutes and facets that show at room distance are geometry: a revolve profile that carries them, or ribs patterned around the axis. A normal map barely reads through transmission, and emissive light ignores it.
+  - Build a shade as a hollow revolved shell (modeling-cad.md "Turned things"), not as a scaled sphere.
 - Windows and daylight: a RectAreaLight at the opening facing in, or a DirectionalLight with a far target, cool color. Window glass is a transmissive material.
 - Add one low HemisphereLight as fill, so no surface is black. Keep its ground color neutral: a warm one tints the ceiling.
 - Two shadowed spots plus one shadowed point light is plenty (modeling.md §7). Light count dominates frame time (modeling-cad.md §14).
@@ -180,5 +185,6 @@ Material and light do not fix wrong shapes. Fix geometry first, then material, t
 - Fuse results lose label, color and material. Set them after the last operation.
 - A file path as a map value crashes the export. Attach data URIs.
 - Do not hide a wrong shape with a texture. Fix geometry first, then material, then light.
+- Transmission re-renders the scene each frame. Use opacity below 1 for bottles, bins and lids when the comparison shows the same look. Where the photo shows refraction or a see-through glass shape, keep transmission and pay its cost elsewhere (fewer lights, smaller maps). Do not replace it with a visibly worse opaque or emissive look.
 - Brightness errors usually come from exposure, environment intensity or hemisphere fill, not from every material color.
 - A settings file that breaks a rule of section 8 is rejected whole. Reread the fields of each light and mirror before finishing.
