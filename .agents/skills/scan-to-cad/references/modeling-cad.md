@@ -59,8 +59,22 @@ def cad_pt(p):            # room JSON (x, y, z) m, +Y up  ->  cad (x, y, z) mm, 
 ```
 
 The exported GLB root carries the inverse, so the GLB is back in room meters. Put the measured numbers
-in one module-level table in millimeters. A scan GLB with walls off the axes: rotate it by the negative
-wall azimuth (`measure_scan.mjs`) before you read numbers from it.
+in one module-level table in millimeters.
+
+A GLB/glTF scan is in its own frame. Move it into the room frame as modeling.md §1 does with
+`SCAN_OFFSET`. Run `measure_scan.mjs` on it. If the wall azimuth is not about 0, `rotY` is minus that
+angle in radians, so the walls run along the axes. With the scan center (cx, cz) and `floorY` it prints,
+in the scan's own axes, and r = `rotY`:
+
+```text
+offset = (-(cx*cos r + cz*sin r), -floorY, -(-cx*sin r + cz*cos r))     # (-cx, -floorY, -cz) when r = 0
+```
+
+Write `"reference": {"offset": [...], "rotY": r}` in `scene-settings.json` (SKILL.md "Viewer files").
+The viewer turns the scan about +Y by `rotY`, then moves it by `offset`. Read every number you take from
+the scan in that room frame. A reference already in room coordinates (`reconstruct_bundle.py` output)
+needs no `reference` entry. A session-world reference with a column-major 4x4 `worldToRoom` m:
+`rotY = atan2(-m[2], m[0])`, `offset = [m[12], m[13], m[14]]`.
 
 ## 2. Walls as data
 
@@ -68,12 +82,14 @@ Keep one record per wall, from the room JSON `walls` entry: `origin`, `u`, `n`, 
 `thickness`, `openings`, `panels` and `baseboardGaps` that you add. The rule `u x up = n` of modeling.md
 holds in CAD as `u x Z = n`. For a room centered on the origin (W along X, D along Y, in mm):
 
-| wall at | origin (mm) | u | n |
-|---|---|---|---|
-| +Y side | (-W/2, +D/2, 0) | +X | -Y |
-| +X side | (+W/2, +D/2, 0) | -Y | -X |
-| -Y side | (+W/2, -D/2, 0) | -X | +Y |
-| -X side | (-W/2, -D/2, 0) | +Y | +X |
+| wall at | origin (mm) | u | n | u coordinate |
+|---|---|---|---|---|
+| +Y side | (-W/2, +D/2, 0) | +X | -Y | x + W/2 |
+| +X side | (+W/2, +D/2, 0) | -Y | -X | D/2 - y |
+| -Y side | (+W/2, -D/2, 0) | -X | +Y | W/2 - x |
+| -X side | (-W/2, -D/2, 0) | +Y | +X | y + D/2 |
+
+Measure in cad coordinates from the elevations, then convert to u with this table.
 
 The wall plane `bd.Plane(origin=o, x_dir=u, z_dir=n)` has local X along the wall, local Y up and local Z
 into the room. This is the frame of `onWall`. Build the slab in it:
@@ -82,15 +98,27 @@ into the room. This is the frame of `onWall`. Build the slab in it:
 wp = bd.Plane(origin=cad_pt(w["origin"]), x_dir=u, z_dir=n)
 slab = bd.Pos(L / 2, H / 2, -T / 2) * bd.Box(L + 2 * ext, H, T)      # ext = 300 where the corner allows
 for o in openings:                                                     # u0, u1, v0, v1 in mm
-    cut = bd.Pos((o.u0 + o.u1) / 2, (o.v0 + o.v1) / 2, -T / 2) * bd.Box(o.u1 - o.u0, o.v1 - o.v0, 3 * T)
+    v0 = o.v0 - 10 if o.v0 == 0 else o.v0                              # notch: start below the floor
+    cut = bd.Pos((o.u0 + o.u1) / 2, (v0 + o.v1) / 2, -T / 2) * bd.Box(o.u1 - o.u0, o.v1 - v0, 3 * T)
     slab = slab - cut
 wall = slab.moved(wp.location)
 wall.label = f"wall-{i}"          # set label and material after the last boolean
 ```
 
 - Every opening needs an `id` (`[a-z0-9-]+`, unique within its wall). Its parts are `casing-<id>`,
-  `window-<id>` and other `<kind>-<id>`. The cad build refuses two children of one parent with one label
-  and names both. Rename the ids it lists.
+  `window-<id>` and other `<kind>-<id>`. The cad build refuses two children of one parent with one
+  label, but it stops at the first clash. Check every wall before the build and list every clash in
+  one error, with the wall, kind and u/v range of each opening, as modeling.md §2 does. Rename the
+  ids it lists:
+
+  ```python
+  from collections import Counter
+  bad = [f'wall-{i}: {o["kind"]} {o["id"]} u {o["u0"]}-{o["u1"]} v {o["v0"]}-{o["v1"]}'
+         for i, w in enumerate(walls) for o in w["openings"]
+         if Counter(x["id"] for x in w["openings"])[o["id"]] > 1]
+  if bad:
+      raise ValueError("duplicate opening ids:\n" + "\n".join(bad))
+  ```
 - `v0 = 0` (doorways, fireboxes): start the cutter 10 mm below the floor so the slab gets a notch and
   no coplanar face is left.
 - An opening above the floor is a hole. An `arch`: cut `bd.Rectangle` plus `bd.Circle` (radius half
@@ -100,7 +128,8 @@ wall.label = f"wall-{i}"          # set label and material after the last boolea
   (`from cad.build123d import paint`, materials-lights.md §7). Select them as the faces whose normal is
   along u or up inside the opening span.
 - Extend the slab 300 mm past both ends so corners overlap. Crown and baseboard are straight runs per
-  wall that overlap in the corners.
+  wall that overlap in the corners. Each wall's runs go in that wall's compound (§4), so the cutaway
+  hides them with the wall.
 
 ## 3. Profile sweeps
 
@@ -163,8 +192,10 @@ piece = bd.Pos(*cad_pt(obj["center"])) * bd.Rot(0, 0, math.degrees(obj["rotY"]))
 - **Edges and bevels:** `bd.fillet` and `bd.chamfer` give the rounded and bevelled edges the photos
   show. Use them wherever the object has them.
 - **Symmetric pieces:** build half, `bd.mirror(half, about=bd.Plane.YZ)`.
-- **Clutter:** `rng = random.Random(seed)` scatter of simple solids in a region, denser toward the
-  corner. A seeded generator keeps the body reproducible. Do not hand-place dozens.
+- **Clutter:** match recognizable toys and clutter one by one when the photos show them
+  (advanced-modeling.md "HD pass"). Repeated generic solids are not the photographed objects. For the
+  rest, `rng = random.Random(seed)` scatter in a region, denser toward the corner. A seeded generator
+  keeps the body reproducible. Do not hand-place dozens.
 
 ## 8. Viewer: cutaway, walk, overlay (data for the viewer)
 
@@ -180,6 +211,11 @@ The viewer does the cutaway, walking and overlay. The model writes the data, in 
   row is run lengths that start blocked (the first may be 0), then walkable, blocked, and so on, summing
   to `cols`. Block cells under furniture footprints and outside the floor polygon. Eye height 1.6 m.
 - **Rebuilt / Scan / Overlay:** put the reference scan beside `room.glb` (SKILL.md "Viewer files").
+  Without a scan file the viewer shows the RoomPlan boxes of `room.json` as the reference.
+- **Neighbor rooms:** modeling.md uses single-sided inward planes that cut away on their own. A solid
+  has no single side. Build each neighbor wall as its own wall compound and list it in `walls` with
+  `n` into the neighbor room. The cutaway then hides it whenever the camera is behind it.
+- Walk returns to the dollhouse on pointer unlock or `pointerlockerror`. The viewer does this.
 
 ## 9. Pitfalls
 
@@ -204,7 +240,10 @@ with one function `build(ctx) -> bd.Compound` (or a `@model`), and one top-level
 area inside try/except and joins them. Write the shared BRIEF.md first
 ([BRIEF.example.md](../../scan-to-threejs/assets/BRIEF.example.md)): coordinates, the wall table of §2,
 soffits, reference files, capture commands, rules (own file only, performance budget, photo comparisons,
-stopping criterion, final report). Give each worker its own `CAP_SESSION` and `CAP_OUT`. A worker renders
+stopping criterion, final report). Put the approved visual benchmark and the quality-first rule in
+every worker brief. Split broad areas so each item gets attention. Do not cap a worker at a quick pass.
+Review each worker's actual renders and ask for more work while its objects stay schematic. Give each
+worker its own `CAP_SESSION` and `CAP_OUT`. A worker renders
 its own area by exporting an assembly that calls only its area. Workers report shared-file problems
 instead of editing the shell. After integrating, grep labels across part files for duplicates, then tune
 lights on the whole room (materials-lights.md §8, §9).
@@ -213,9 +252,24 @@ lights on the whole room (materials-lights.md §8, §9).
 
 advanced-modeling.md "Multiple rooms" and [house-capture.md](../../scan-to-threejs/references/house-capture.md)
 "Whole-house import" hold. Use `house_to_rooms.py` placements. Build each room in its own room frame and
-its own folder. For one house model, place each room compound with its `roomToHouse` matrix
-(`bd.Location` from the 4x4, column-major) and apply the same matrix to its lights, cameras and walls in the
-settings. Align separate scans through the shared doorway before modeling.
+its own folder. For one house model, place each room compound with its `roomToHouse` matrix. That
+matrix is meters, +Y up, column-major. Cad is millimeters, +Z up, and `bd.Location` does not take a 4x4.
+Convert it with `cad_pt` of §1:
+
+```python
+def house_loc(m):        # roomToHouse, 16 numbers -> cad Location (rigid matrix)
+    col = lambda c: (m[4 * c], m[4 * c + 1], m[4 * c + 2])
+    unit = lambda v: tuple(a / 1000 for a in cad_pt(v))        # room direction -> cad direction
+    # cad +X is room +X (column 0), cad +Z is room +Y (column 1)
+    return bd.Plane(origin=cad_pt(col(3)), x_dir=unit(col(0)), z_dir=unit(col(1))).location
+
+room_in_house = room.moved(house_loc(m))
+```
+
+Apply the matrix itself (meters, +Y up) to the room's lights, cameras, walls and reference in the
+settings. Align separate scans through the shared doorway before modeling. Several scans of one room
+from one session start usually land in nearly the same frame: compare their table centers, and borrow
+furniture boxes RoomPlan found in one scan but not in another.
 
 ## 12. HD pass (per-item detail)
 
@@ -225,7 +279,8 @@ its part file with a one-line pointer comment. Render one item alone, or the roo
 an assembly that calls only that item or leaves it out, for isolated and A/B comparisons. Use real product dimensions, custom geometry (revolve,
 extrude with fillet or chamfer, sweep along photo-traced splines), rectified photo crops for every label,
 graphic and screen (materials-lights.md §5), PBR maps, and photo comparisons until the significant
-differences are gone. Primitives are construction parts, not the final shape.
+differences are gone. Primitives are construction parts, not the final shape. Match recognizable toys
+and clutter one by one when the photos permit.
 
 ## 13. Physics tags
 
@@ -245,7 +300,10 @@ advanced-modeling.md "performance budget" and "Interactive viewer performance" h
   comparison shows the same look. Keep transmission where fidelity needs it.
 - Clearcoat roughness below 0.05 under strong lights gives black frames. Anisotropy needs tangents:
   check the comparison image for black or NaN pixels before keeping it.
-- Merging static meshes, idle rendering and resolution scaling are viewer work.
+- The viewer merges static meshes by material: `optimize()` in `demos/cad-glb/index.ts` calls the
+  runtime's `batchStatic`, kept apart per wall compound and ceiling part so the cutaway still works.
+  `?nobatch` turns it off for an A/B comparison. The viewer also redraws only on change and scales
+  resolution. Keep wall-mounted parts inside their wall compound so the merge keeps them with the wall.
 
 ## 15. API names
 
@@ -276,4 +334,5 @@ Probed against `cad-0.11.22` (`wheels/cad/mop-v0.11.22-6`) with build123d from t
 | `bd.Compound(children=[...], label=...)` | probed-true |
 | `from cad.build123d import paint`, `from cad.build123d import memo`, `from cad import model` | probed-true |
 | GLB node per labeled compound child (cutaway hides a wall compound) | not-probed |
-| `bd.Location` from a 4x4 house matrix | not-probed |
+| `bd.Location` from a 4x4 house matrix | probed: TypeError, not used |
+| `house_loc(m)` of §11 (`bd.Plane(origin, x_dir, z_dir).location`) | probed-true: 4 points, 2 matrices, error < 1e-6 mm |

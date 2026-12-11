@@ -65,8 +65,9 @@ The viewer room `cad-glb` reads one folder: `data/web-assets/cad-glb/` of the pr
 | `room.glb` | `cad model export "$ID" room.glb`, textures embedded |
 | `scene-settings.json` | the fields below |
 | `photos/NNNN.jpg` | `prepare_photos.py <bundle> <room JSON> data/web-assets/cad-glb/photos` (new folder). Photo N is the Nth entry of the room JSON `photos` |
-| `reference.glb` | the reference scan in room coordinates (`reconstruct_bundle.py` output or the GLB scan), for Scan and Overlay. Absent: no reference |
-| `room.json` | the converted room JSON, for the overhead plan layout |
+| `reference.glb` | the reference scan for Scan and Overlay: `reconstruct_bundle.py` output (room coordinates) or the GLB/glTF scan (its own frame, moved by `reference` below, modeling-cad.md §1) |
+| `reference.ply` | instead of `reference.glb`: a v2 bundle's `mesh/room-N.ply` (house-capture.md "Legacy mesh + depth"), drawn colored by `class` |
+| `room.json` | the converted room JSON, for the overhead plan layout (with `rooms` for a house). Without a scan file it is also the reference: the viewer draws its RoomPlan wall and object boxes (`referenceKind` "layout") |
 
 `scene-settings.json` is version 1, meters, +Y up, right-handed. The rules are `CONTRACT/ref/scene_settings.py`; a file that breaks one is rejected whole. The field names, with the `BuiltRoom` field (`packages/room-runtime/types.ts`) each replaces:
 
@@ -84,13 +85,14 @@ The viewer room `cad-glb` reads one folder: `data/web-assets/cad-glb/` of the pr
 | `walls` [{`part`, `origin`, `u`, `n`, `length`}], `ceiling` [labels], `wallTop` | `walls`, `ceiling`, `wallTop` (cutaway) | modeling-cad.md §8 |
 | `walk.floor` {`origin`, `du`, `dv`, `cols`, `rows`, `cells`} | `walkable()` | modeling-cad.md §8 |
 | `physics` {part label: tag} | `userData.physics` | modeling-cad.md §13 |
+| `reference` {`offset` [x, y, z], `rotY`}, or `false` | the scan placement (`SCAN_OFFSET`, azimuth rotation); `false` = no reference on purpose | modeling-cad.md §1 |
 | `materialOverrides`, `objectOverrides` | | optional |
 
 `cameras.photos`: one entry per photo, in room JSON order, `{"url": "/cad-glb/photos/NNNN.jpg", "position", "forward", "up", "fovY", "aspect"}`, the fields copied from the room JSON (`PhotoPose`).
 
 ## Delivery
 
-Write into the run folder: `room.glb`, `scene-settings.json`, and `source/` (every build123d script and every texture PNG you wrote). Leave out `reference.glb` when reference assets are intentionally absent. Preserve photo poses for comparison tooling. Check the exported GLB (part count, bounds against the measured room size, floor at zero, textured materials carrying images), the settings fields against the rules, the relevant viewer modes (Rebuilt, Scan, Overlay, Layout, cutaway, walk) and browser errors. Include matched-camera evidence and explain which details are measured, modeled or approximate. House assembly uses validated placements, not a hard-coded example floor plan.
+Write into the run folder: `room.glb`, `scene-settings.json`, and `source/` (every build123d script and every texture PNG you wrote). When reference assets are intentionally absent, leave out the scan file and write `"reference": false`; Scan and Overlay are then off. Preserve photo poses for comparison tooling. Check the exported GLB (part count, bounds against the measured room size, floor at zero, textured materials carrying images), the settings fields against the rules, the relevant viewer modes (Rebuilt, Scan, Overlay, Layout, cutaway, walk) and browser errors. Include matched-camera evidence and explain which details are measured, modeled or approximate. House assembly uses validated placements, not a hard-coded example floor plan.
 
 ## Pitfalls
 

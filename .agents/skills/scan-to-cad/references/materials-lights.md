@@ -80,7 +80,7 @@ pbr.normalize_uvs = True         # True: the image spans each face once, then re
 
 Maps come from two sources. Draw them with Pillow (section 4), or download CC0 PBR maps with [fetch_textures.py](../../scan-to-threejs/scripts/fetch_textures.py) (`search`, `sheet` to look before choosing, `get <dir> name=site:asset[:neutral]`; it needs network access). Fabrics, carpet and leather use the `:neutral` grayscale color map tinted by `pbr` color; wood and stone keep their color maps. Load the downloaded JPEG with Pillow and attach it as a data URI.
 
-Attach data URIs only: a file path as a map value crashes the export. A map not attached is not exported. A material with no maps exports exactly as a plain color material. Embedded images grow the GLB: keep each map 512 to 1024 px, and share one map between parts.
+Attach data URIs only: a file path as a map value crashes the export. A map not attached is not exported. A material with no maps exports exactly as a plain color material. Embedded images grow the GLB and its load time. Share one map between parts, and size each map by the texel scale at the viewing distance (section 6), as the Three.js path does.
 
 ## 4. Drawing PNGs with Pillow
 
@@ -91,6 +91,7 @@ Use Pillow and numpy. Also save each PNG to `source/`, so the run can be inspect
 - **Speckle, grain, plaster**: low-amplitude gaussian noise, blurred a little, over the base color.
 - **Neutralized fabric, carpet, leather map**: draw a mid-gray pattern (around 128) and let `pbr.color` tint it. Use it wherever one pattern appears in several colors.
 - **Wood and stone**: keep the color in the map. Stretch noise along one axis for grain.
+- **Paintings, rugs and graphic patterns**: draw them in code, as modeling.md §6 does with canvas textures, when no clean photo crop exists.
 - **Normal map**: build a height field `h` (float 0..1) from the same pattern (joints lower than units, seams lower than fabric), then `dx = np.gradient(h, axis=1) * s`, `dy = np.gradient(h, axis=0) * s`, `n = (-dx, dy, 1) / norm`, and encode `(n * 0.5 + 0.5) * 255` as RGB. Flat is (128, 128, 255). Choose `s` so the relief reads in the photo without harsh edges.
 - **Roughness map**: gray image where brighter is rougher. Keep it near the scalar roughness, with joints, seams, worn and wet spots varying it.
 - Save as RGB PNG. Power-of-two sizes are safest.
@@ -101,11 +102,11 @@ For pictures, labels, signs, screens and other printed or drawn surfaces whose c
 
 1. Pick the photo where the surface is most frontal and least occluded. Use the prepared upright photos, not raw sensor images.
 2. Find the surface corners in the photo. If it is seen at an angle, rectify it with a perspective transform (`Image.transform(size, Image.PERSPECTIVE, coeffs, Image.BICUBIC)`) to a flat rectangle at the surface's real aspect ratio.
-3. Crop, resize to at most 1024 px on the long side, save as PNG in `source/`.
+3. Crop, keep the pixels the texel scale at the viewing distance needs (section 6), and save as PNG in `source/`.
 4. Apply it as `maps.color` on a thin slab or face of the real size, with `normalize_uvs = True` and repeat (1, 1) so the image spans the face once.
 5. Photo content carries baked lighting. Do not brighten it twice.
 
-Picture content (pictures, labels, screens) comes from the bundle's photos only. Remove baked shadows and seam bands from repeating crops, and do not stretch a whole-object photo across unrelated geometry.
+Picture content (pictures, labels, screens) comes from rectified photo crops. Paintings and graphic patterns may also be drawn in code (section 4). Remove baked shadows and seam bands from repeating crops, and do not stretch a whole-object photo across unrelated geometry.
 
 ## 6. Texture scale and orientation
 
@@ -114,6 +115,7 @@ Picture content (pictures, labels, screens) comes from the bundle's photos only.
 - On a vertical face the image top is up. On a horizontal face the image top is the far side (+Y in cad). Rotate by 90 degrees where the pattern must run the other way.
 - A cylinder wraps once around, with a closed seam.
 - Pick repeat so one pattern unit is as large as in the photo. Count units along a visible edge in the comparison image.
+- Check texel scale and alternate views (advanced-modeling.md "HD pass"). Keep metal, plastic, cloth and wood visibly distinct in roughness against the photos.
 
 ## 7. Per-face materials
 
@@ -145,7 +147,7 @@ Placement rules:
 - Lamps, sconces, pendant shades: a PointLight inside the shade, warm color. Make the shade geometry emissive (`pbr = pbr.override(emissive="#ffd9a0", emissive_intensity=...)`) so it reads as lit.
 - Windows and daylight: a RectAreaLight at the opening facing in, or a DirectionalLight with a far target, cool color. Window glass is a transmissive material.
 - Add one low HemisphereLight as fill, so no surface is black. Keep its ground color neutral: a warm one tints the ceiling.
-- Use at most two shadowed spots plus one shadowed point light. More costs time and gains little. Keep the whole rig near 8 to 9 lights (modeling-cad.md §14).
+- Two shadowed spots plus one shadowed point light is plenty (modeling.md §7). Light count dominates frame time (modeling-cad.md §14).
 - Match the light color to the photo: a warm fixture is a warm light.
 
 ## 9. Rendering settings
@@ -153,7 +155,7 @@ Placement rules:
 Field names are the ones in SKILL.md "Viewer files". Lengths are meters.
 
 - `renderer`: `toneMapping` "AgX", `toneMappingExposure` near 1, then adjust it per room until overall brightness matches the photos. `outputColorSpace` "srgb".
-- Shadows: `renderer.shadowMap` `{"enabled": true, "type": "PCFShadowMap", "autoUpdate": false, "renderOnce": true}` (nothing moves, so draw them once). `shadows` maps a part label to `[cast, receive]`; a part not listed casts and receives.
+- Shadows: `renderer.shadowMap` `{"enabled": true, "type": "PCFShadowMap", "autoUpdate": false, "renderOnce": true}` (nothing moves; the runtime draws them once, `packages/room-runtime/lighting.ts`). `shadows` maps a part label to `[cast, receive]`; a part not listed casts and receives.
 - `environment`: the room itself, `{"recipe": "cube-capture-pmrem", "center": [x, y, z], "intensity": 1}` at the room center. It gives warm bounce light from the room's own surfaces and works far better than a generic studio environment. Optional: `size` (cube size, default 256), `bounces` (each recapture adds one bounce of indirect light), `neutral` with `neutralSaturationAbove` (leave saturated colored lights out of the capture).
 - Ambient occlusion: `postprocessing.ao` `{"radius": 0.35, "intensity": 1}`. AO is off unless `intensity` is above 0. Optional: `distanceExponent`, `thickness`, `scale`, `samples`, `halfRes`, `denoise`.
 - Bloom: `postprocessing.bloom` `{"strength", "radius", "threshold"}` with a high threshold (about 4.5, scene-linear), so only HDR emissive surfaces glow. Lit walls stay under it. `postprocessing.bloomResolutionScale` lowers its cost.

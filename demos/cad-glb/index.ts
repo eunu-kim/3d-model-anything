@@ -1,15 +1,20 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { appURL } from '../../apps/room-viewer/src/asset-base';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import type { BuiltRoom, PhotoPose, RoomModule, V3 } from '../../packages/room-runtime/types';
 import type { WallDef } from '../../packages/room-runtime/walls';
+import { batchStatic } from '../../packages/room-runtime/batch';
+import { box, place } from '../../packages/room-runtime/helpers';
 
 // Experiment (078): a room that scan-to-cad built as a GLB plus scene-settings.json, served from
 // /cad-glb/. The GLB root node already carries the cad frame (-90 deg X, 0.001 scale): used as-is.
 // Settings are metres, +Y up (CONTRACT/ref/scene_settings.py). Every BuiltRoom field is filled from them.
 // Names as scan-to-cad SKILL.md "Viewer files" defines them (labels survive in node.userData.name; `/` is stripped from node.name):
-//   files in /cad-glb/: room.glb, scene-settings.json, photos/NNNN.jpg, reference.glb (scan, room coords), room.json (layout)
+//   files in /cad-glb/: room.glb, scene-settings.json, photos/NNNN.jpg, reference.glb or reference.ply (scan), room.json (layout)
+//   reference {offset, rotY}: scan frame -> room frame (modeling.md §1 SCAN_OFFSET); no scan file: RoomPlan boxes from room.json;
+//   reference false: no reference on purpose
 //   settings: walls[{part,...}] + ceiling[labels] + wallTop (a wall part is the wall compound, mounted things inside it),
 //   shadows {part label: [cast, receive]}, physics {part label: tag} -> userData.physics, mirrors, postprocessing.ao/bloom,
 //   environment.size/bounces/neutral, renderer.shadowMap, walk.floor, cameras.walk/walkLook.
@@ -47,6 +52,28 @@ const TONE: Record<string, THREE.ToneMapping> = { AgX: THREE.AgXToneMapping, Neu
   Linear: THREE.LinearToneMapping, Reinhard: THREE.ReinhardToneMapping, Cineon: THREE.CineonToneMapping, None: THREE.NoToneMapping };
 const SHADOW: Record<string, THREE.ShadowMapType> = { PCFShadowMap: THREE.PCFShadowMap, PCFSoftShadowMap: THREE.PCFShadowMap, VSMShadowMap: THREE.VSMShadowMap, BasicShadowMap: THREE.BasicShadowMap };
 const UP = new THREE.Vector3(0, 1, 0);
+
+/** RoomPlan boxes (walls and objects of the room JSON) as the schematic reference, referenceKind 'layout' */
+function layoutBoxes(l: any, wallTop: number): THREE.Group {
+  const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: '#8fb3c9', transparent: true, opacity: 0.4, depthWrite: false });
+  for (const w of l.walls ?? []) {
+    const h = w.height ?? wallTop, mid: V3 = [(w.a[0] + w.b[0]) / 2, h / 2, (w.a[1] + w.b[1]) / 2];
+    g.add(place(box([w.length, h, 0.02], mid, mat), mid, Math.atan2(-w.u[2], w.u[0]))); // box X along u
+  }
+  for (const o of l.objects ?? []) g.add(place(box(o.size, o.center, mat), o.center, o.rotY));
+  return g;
+}
+
+/** v2 bundle mesh/room-N.ply (house-capture.md): colored by `class` when present, else by its own vertex colors */
+function plyReference(geo: THREE.BufferGeometry): THREE.Object3D {
+  const cls = geo.getAttribute('class');
+  if (cls) {
+    const c = new THREE.Color(), col = new Float32Array(cls.count * 3);
+    for (let i = 0; i < cls.count; i++) c.setHSL((cls.getX(i) * 0.618) % 1, 0.55, 0.55).toArray(col, i * 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  }
+  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial());
+}
 
 const labelOf = (o: THREE.Object3D): string => (o.userData.name ?? o.name) as string;
 const leafOf = (label: string) => label.slice(label.lastIndexOf('/') + 1);
@@ -157,20 +184,26 @@ export const cadGlb: RoomModule = {
     const render: BuiltRoom['render'] = {
       toneMapping: TONE[ren.toneMapping], shadowType: SHADOW[ren.shadowMap?.type],
       // no AO section (or enabled:false) = no AO, as VIEW builds it only when the file has the section
-      ao: pp.ao && pp.ao.enabled !== false ? { ...pp.ao } : { intensity: 0 },
+      ao: pp.ao && pp.ao.enabled !== false ? { intensity: 0, ...pp.ao } : { intensity: 0 }, // AO is on only with intensity > 0
       envSize: env.size, envBounces: env.bounces, envNeutral: env.neutral,
     };
 
     // reference.glb (scan, room coordinates) and room.json (layout) sit beside room.glb; absent = not available.
     // A missing file can answer 200 with the SPA page, so test the content type.
     const exists = async (u: string) => { const r = await fetch(appURL(u), { method: 'HEAD' }).catch(() => null); return !!r?.ok && !(r.headers.get('content-type') ?? '').includes('text/html'); };
-    const hasRef = await exists('/cad-glb/reference.glb');
+    const refUrl = (await exists('/cad-glb/reference.glb')) ? '/cad-glb/reference.glb' : (await exists('/cad-glb/reference.ply')) ? '/cad-glb/reference.ply' : undefined;
     const layout = (await exists('/cad-glb/room.json')) ? await (await fetch(appURL('/cad-glb/room.json'))).json() : undefined;
     const cam = settings.cameras ?? {};
     const photos: PhotoPose[] = (cam.photos ?? []).map((p: PhotoPose) => ({ ...p, url: appURL(p.url) }));
     const floor = settings.walk?.floor;
+    const q = new URLSearchParams(globalThis.location?.search ?? '');
+    let optimized: ReturnType<typeof batchStatic> | undefined;
     return {
       group, lights, walls, ceiling: ceilingNodes, wallTop,
+      optimize(opts) {
+        if (!optimized && !q.has('nobatch')) optimized = batchStatic(group, [...walls.map((w) => w.group), ...ceilingNodes], { mergeDynamic: !!opts?.static });
+        return optimized;
+      },
       exposure: ren.toneMappingExposure,
       bloom: pp.bloom ? { strength: pp.bloom.strength ?? 0, radius: pp.bloom.radius ?? 0, threshold: pp.bloom.threshold ?? 0 } : undefined,
       render,
@@ -180,10 +213,17 @@ export const cadGlb: RoomModule = {
       camera: { orbit: cam.orbit ?? [c.x + 3, c.y + 2, c.z + 3] as V3, target: cam.target ?? c.toArray() as V3,
         walk: cam.walk ?? [centre.x, 1.6, centre.z], walkLook: cam.walkLook ?? [centre.x, 1.6, centre.z - 1] },
       environment: { center: env.center ?? c.toArray() as V3, intensity: env.intensity ?? 1, mirror, mirrorAt },
-      layout: layout && { polygon: layout.polygon, walls: layout.walls, objects: layout.objects, note: layout.note },
+      layout: layout && { rooms: layout.rooms, polygon: layout.polygon, walls: layout.walls, objects: layout.objects, note: layout.note },
       loadReference: async (onProgress) => {
-        if (!hasRef) return new THREE.Group();
-        const ref = (await new GLTFLoader().loadAsync(appURL('/cad-glb/reference.glb'), (e) => e.total && onProgress?.(e.loaded / e.total))).scene;
+        if (!refUrl) return layout ? layoutBoxes(layout, wallTop) : new THREE.Group();
+        const progress = (e: ProgressEvent) => e.total && onProgress?.(e.loaded / e.total);
+        const ply = new PLYLoader();
+        ply.setCustomPropertyNameMapping({ coverage: ['coverage'], inroom: ['inroom'], class: ['class'] });
+        const ref = refUrl.endsWith('.ply') ? plyReference(await ply.loadAsync(appURL(refUrl), progress))
+          : (await new GLTFLoader().loadAsync(appURL(refUrl), progress)).scene;
+        // scan frame -> room frame: rotate about +Y by rotY, then move by offset (modeling-cad.md §1)
+        ref.rotation.y = settings.reference?.rotY ?? 0;
+        if (settings.reference?.offset) ref.position.fromArray(settings.reference.offset);
         // scan materials are baked: unlit, as the Three.js path does
         ref.traverse((o) => {
           const m = o as THREE.Mesh;
@@ -193,7 +233,7 @@ export const cadGlb: RoomModule = {
         });
         return ref;
       },
-      referenceKind: 'scan', referenceAvailable: hasRef,
+      referenceKind: refUrl ? 'scan' : 'layout', referenceAvailable: settings.reference !== false && (!!refUrl || !!layout), // false: intentionally absent
       photos,
     };
   },
