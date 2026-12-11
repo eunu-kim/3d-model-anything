@@ -43,13 +43,18 @@ Do not read the Three.js modeling references of the sibling skill. They describe
 4. **Objects in CAD.** Build fixed and loose objects as separate labeled parts at their measured footprints and heights. Scan boxes are bounds, not finished shapes: model the real silhouette from photos. Give thin things real thickness.
 5. **Texture PNGs.** Draw pattern, normal and roughness images with Pillow and numpy, and crop picture images from bundle photos. Attach each to its material as described in [materials-lights.md](references/materials-lights.md). Write the PNG files into `source/` next to the scripts, and attach them to the material as data URIs.
 6. **Lights.** Write `scene-settings.json` with renderer, environment and lights at the real fixture positions. Format and rules are in [materials-lights.md](references/materials-lights.md).
-7. **Photo comparison.** Photo poses come from the converted room JSON's `photos` array (`bundle_to_room.py`), already in room coordinates: apply the same scan-to-room transform as for geometry. Prepare the upright JPEGs with `prepare_photos.py`. Write one entry per photo, in that order, to `cameras.photos` of `scene-settings.json`: `{"url": "/cad-glb/photos/NNNN.jpg", "position", "forward", "up", "fovY", "aspect"}`, the fields copied from the room JSON (the `PhotoPose` type in `packages/room-runtime/types.ts`). Export the GLB, set `PHOTO_DIR` to the folder `prepare_photos.py` wrote, and run the matched-camera tools with the CAD room module:
+7. **Photo comparison.** Photo poses come from the converted room JSON's `photos` array (`bundle_to_room.py`), already in room coordinates: apply the same scan-to-room transform as for geometry. The viewer serves `cad-glb` from the project in `/work/source` (layout: [project-layout.md](../scan-to-threejs/references/project-layout.md)). Its room module reads everything from `/work/source/data/web-assets/cad-glb/`:
+   - `room.glb` and `scene-settings.json`: copy both there from `/work` after every export.
+   - `photos/NNNN.jpg`: write the upright JPEGs there directly, `prepare_photos.py <bundle> <room JSON> /work/source/data/web-assets/cad-glb/photos` (the folder must not exist yet). Photo N is the Nth entry of the room JSON `photos`.
+   - `cameras.photos` in `scene-settings.json`: one entry per photo, in that order, `{"url": "/cad-glb/photos/NNNN.jpg", "position", "forward", "up", "fovY", "aspect"}`, the fields copied from the room JSON (the `PhotoPose` type in `packages/room-runtime/types.ts`).
+
+   Start the viewer once from `/work/source` in the background: `npm run dev` (port 5188), and stop it when done. The room id is `cad-glb`. Then run the matched-camera tools from `/work/source`, with `PHOTO_DIR` set to the photos folder above:
 
 ```sh
-PHOTO_DIR=<prepared photo folder> CAP_URL=<viewer url> "$S/cmp_photo.sh" cad-glb 0 3 7
+PHOTO_DIR=/work/source/data/web-assets/cad-glb/photos CAP_URL=http://localhost:5188 "$S/cmp_photo.sh" cad-glb 0 3 7
 ```
 
-   `S` is the sibling skill's `scripts` directory. These tools capture and stitch images; they do not judge similarity. Look at each result. Do not crop by black pixels: empty regions are evidence and cropping changes framing.
+   `S` is the sibling skill's `scripts` directory. Results are written to `data/captures/` of the project (`ph-cad-glb-N-cmp.jpg`). These tools capture and stitch images; they do not judge similarity. Look at each result. Do not crop by black pixels: empty regions are evidence and cropping changes framing.
 8. **Fix.** List concrete differences: position, size, color, texture scale, brightness, shadows. Fix the largest one, rebuild, compare again. Repeat until the largest remaining difference is small or the budget is spent. Say which details are measured, modeled or approximate.
 9. **Outputs.** Write into the run folder:
    - `room.glb` (`cad model export "$ID" room.glb`, textures embedded)
