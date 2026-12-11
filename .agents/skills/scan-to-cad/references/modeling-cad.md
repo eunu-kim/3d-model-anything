@@ -36,7 +36,7 @@ Every API name below was run against the `cad` wheel this skill ships with. The 
 | `lathe([[r, y], ...])` | `bd.revolve(face, axis=bd.Axis.Z)` |
 | `tube(points, radius)` | `bd.sweep(circle, path=bd.Spline(...))` |
 | `cushion` (RoundedBoxGeometry) | `bd.fillet(box.edges(), radius)` |
-| `pillow` (pinched ellipsoid) | `bd.scale(bd.Sphere(r), by=(...))` or a `bd.loft` of rectangles, then `bd.fillet` |
+| `pillow` (pinched ellipsoid) | a `bd.loft` of rectangles, smaller at each face, then `bd.fillet` |
 | throw on a CatmullRom curve | a band `bd.offset(bd.Wire([spline]), amount)` extruded across, or `bd.thicken` of a surface |
 | `CylinderGeometry` with radius wobble | `bd.Spline(*points, periodic=True)` outline, extruded |
 | `mulberry32` scatter | `random.Random(seed)` scatter |
@@ -80,8 +80,8 @@ needs no `reference` entry. A session-world reference with a column-major 4x4 `w
 
 ## 2. Walls as data
 
-Keep one record per wall, from the room JSON `walls` entry: `origin`, `u`, `n`, `length`, `height`, plus
-`thickness`, `openings`, `panels` and `baseboardGaps` that you add. The rule `u x up = n` of modeling.md
+The wall table holds one record per wall: `origin` (interior face, left end, at the floor), `u` (along the wall, left → right *as seen from inside the room*), `n` (normal into the room), `length`, `thickness`, `openings`, `panels`, `baseboardGaps`. `origin`, `u`, `n`, `length` and `height` come from the room JSON `walls` entry; you add
+`thickness`, `openings`, `panels` and `baseboardGaps`. The rule `u x up = n` of modeling.md
 holds in CAD as `u x Z = n`. For a room centered on the origin (W along X, D along Y, in mm):
 
 | wall at | origin (mm) | u | n | u coordinate |
@@ -145,11 +145,9 @@ profile = plane * bd.make_face(bd.Polyline(*prof, close=True))
 trim = bd.sweep(profile, path=path, transition=bd.Transition.RIGHT)
 ```
 
-- Panel moulding: closed rectangle path in the wall plane. Casing: up the left jamb, across the head,
-  down the right jamb. Crown and baseboard: along the wall. Tray ceiling: closed rectangle at the
-  perimeter ceiling height. Orient `s` and `t` as in modeling.md §3, checked by one capture.
+- Panel moulding: closed rectangle path in the wall plane. **Casing**: path up the left jamb, across the head, down the right jamb; the left side is away from the opening. **Crown / baseboard**: path along the wall toward −u with plane normal = up, so the left side is into the room. **Tray ceiling**: closed rectangle at the perimeter-ceiling height, ordered so the left side points to the tray center, with the profile rising to the tray height. Orient `s` and `t` as in modeling.md §3, checked by one capture.
 - Curved profile parts: `bd.Line`, `bd.ThreePointArc`, `bd.RadiusArc` joined in `bd.Wire([...])`.
-  A cove has its arc center away from the corner, at (r, -r) for a crown profile, otherwise it bulges.
+  A **cove** (hollow curve) has its arc center *away* from the corner, at (r, −r) for a crown profile. With the center at the corner you get a quarter-round bulge instead.
 - A hard edge needs no repeated point: a polyline corner stays sharp. Solids need no DoubleSide.
 
 ## 4. Wall-mounted things
@@ -162,51 +160,37 @@ fixture = fixture.moved(wp.location * bd.Location((u, v, 0)))
 ```
 
 Put it in the wall's compound (`bd.Compound(children=[slab, *mounted], label=f"wall-{i}")`), so the
-cutaway hides it with the wall (§8). Picture and mirror frames: closed-path sweep around the rectangle.
+cutaway hides it with the wall (§8). A closed-path `bd.sweep` sweeps a picture/mirror frame around a rectangle.
 
 ## 5. Furniture recipes
 
-Use the RoomPlan box as bounds. The box gives position, footprint, height and facing (house-capture.md
-"Objects → furniture"); confirm the facing with a photo. The shape comes from the photos. Build each piece with its
-front toward local -Y, then place free-standing pieces by footprint from the top view, at the room JSON
-object:
-
-```python
-piece = bd.Pos(*cad_pt(obj["center"])) * bd.Rot(0, 0, math.degrees(obj["rotY"])) * piece
-```
+Use the RoomPlan box as bounds. The box gives position, footprint, height and facing (local +z is usually the front; confirm with a photo). The shape comes from the photos. Build each piece with its
+front toward local -Y. Place free-standing pieces by footprint from the top view: `bd.Pos(*cad_pt(obj["center"])) * bd.Rot(0, 0, math.degrees(obj["rotY"])) * piece`, where rotY turns local -Y (the front) to face where the piece faces (`atan2(dx, dz)`).
 
 (`center` is the box center: offset the piece by half its height if you built it from the floor.)
 
-Check the footprint in the top-view plan capture (`cmp.sh plan`) and the alignment in Overlay (§8). A
-measured position and size stay where the scan put them. A different place needs a measured reason (a
-scan or matched-photo measurement that disagrees); write the reason and the measurement in
-`source/notes.md`.
+Check the footprint in the top-view plan capture (`cmp.sh plan`) and the alignment in Overlay (§8). RoomPlan boxes are bounds, not finished furniture: the photos and the scan (Overlay, orthographic renders) decide the
+final place and size. A different place than the box needs that measured reason (a scan or matched-photo
+measurement that disagrees); write the reason and the measurement in `source/notes.md`. Record uncertainty rather than inventing measurements.
 
 - **Upholstery:** `bd.fillet(bd.Box(...).edges(), radius)`. Pick edges with `.edges().filter_by(bd.Axis.Z)`
-  or `.edges().group_by(bd.Axis.Z)[-1]` for different radii. Sectionals: base, arms, seat cushions with
-  6 mm gaps, back cushions tilted about 0.12 rad (`bd.Rot`).
-- **Pillows:** an ellipsoid with pinched sides: a `bd.loft` of rectangles on `bd.Plane.XY.offset(z)`,
-  the full face size at mid-thickness and smaller at each face, so the sides pinch to a thin seam, with a
-  fillet. A plain `bd.scale(bd.Sphere(r), by=(sx, sy, sz))` has no pinch. Lean them about 0.3 rad and
-  face them to the likely view, since an edge-on pillow reads as a sheet.
-- **Throws and blankets:** draw the drape as a `bd.Spline` over the cushion surfaces (seat, cushion
+  or `.edges().group_by(bd.Axis.Z)[-1]` for different radii.
+  Sectionals = base + arms + seat cushions with 6 mm gaps + back cushions tilted ~0.12 rad. Tilt with `bd.Rot`.
+- **Pillows**: a `bd.loft` of rectangles on `bd.Plane.XY.offset(z)`, the full face size at mid-thickness and smaller at each face, with a fillet, an ellipsoid mapped onto a square with pinched sides. A plain `bd.scale(bd.Sphere(r), by=(sx, sy, sz))` has no pinch. Lean against backs: a `bd.Rot` of about 0.3 rad, and face the camera's likely view, since an edge-on pillow reads as a sheet.
+- **Throws/blankets**: a band (`bd.offset(bd.Wire([spline]), amount=3)` extruded across, or `bd.thicken` of a surface) laid along a `bd.Spline` that follows the cushion surfaces (seat → cushion front → top → behind), plus a few low-frequency sine folds. Draw the drape as a `bd.Spline` over the cushion surfaces (seat, cushion
   front, top, behind), make a band with `bd.offset(bd.Wire([curve]), amount=3)`, then `bd.make_face`
   if needed and `bd.extrude(band, amount=w / 2, both=True)`. Add a few low folds with control points.
   Or make a surface with `bd.Face.make_surface_from_curves(a, b)` and `bd.thicken(face, amount)`.
   A thin rectangle swept along a spline gave an invalid solid in the probe: do not use it.
-- **Turned things** (bowls, shades, stools, pedestals): a profile of `bd.Polyline` or `bd.Spline` on
-  `bd.Plane.XZ`, `bd.revolve(face, axis=bd.Axis.Z)`. Hollow it with
+- **Turned things** (bowls, lamp shades, stools, pedestals): a profile of `bd.Polyline` or `bd.Spline` on `bd.Plane.XZ`, `bd.revolve(face, axis=bd.Axis.Z)`. Hollow it with
   `bd.offset(solid, amount=-wall, openings=top_face)`.
 - **Bent things** (sconce arms, chair frames): `bd.sweep(plane * bd.Circle(r), path=bd.Spline(...))`.
-- **Organic tops:** outline points with summed sines, `bd.make_face(bd.Spline(*pts, periodic=True))`,
-  `bd.extrude`.
+- **Organic tops** (live-edge tables): `bd.extrude` of a `bd.make_face(bd.Spline(*pts, periodic=True))` outline with radius wobble from summed sines.
 - **Edges and bevels:** `bd.fillet` and `bd.chamfer` give the rounded and bevelled edges the photos
   show. Use them wherever the object has them.
 - **Symmetric pieces:** build half, `bd.mirror(half, about=bd.Plane.YZ)`.
-- **Clutter:** match recognizable toys and clutter one by one when the photos show them
-  (advanced-modeling.md "HD pass"). Repeated generic solids are not the photographed objects. For the
-  rest, `rng = random.Random(seed)` scatter in a region, denser toward the corner. A seeded generator
-  keeps the body reproducible. Do not hand-place dozens.
+- **Clutter** (toy piles, books): seeded `random.Random(seed)` scatter of primitives in a region, denser toward the corner. Recognizable toys and clutter follow §12. A seeded generator keeps the body
+  reproducible. Do not hand-place dozens.
 
 ## 8. Viewer: cutaway, walk, overlay (data for the viewer)
 
@@ -222,8 +206,7 @@ The viewer does the cutaway, walking and overlay. The model writes the data, in 
   row is run lengths that start blocked (the first may be 0), then walkable, blocked, and so on, summing
   to `cols`. Block cells under furniture footprints and outside the floor polygon. Eye height 1.6 m.
 - **Rebuilt / Scan / Overlay:** put the reference scan beside `room.glb` (SKILL.md "Viewer files").
-  Without a scan file the viewer shows the RoomPlan boxes of `room.json` as the reference. Overlay (the
-  scan at 45% opacity) is the quickest honest check of alignment.
+  Without a scan file the viewer shows the RoomPlan boxes of `room.json` as the reference. Overlay is the quickest honest check of alignment.
 - **Neighbor rooms:** modeling.md uses single-sided inward planes that cut away on their own. A solid
   has no single side. Build each neighbor wall as its own wall compound and list it in `walls` with
   `n` into the neighbor room. The cutaway then hides it whenever the camera is behind it.
@@ -233,15 +216,12 @@ The viewer does the cutaway, walking and overlay. The model writes the data, in 
 
 modeling.md §9 holds. The CAD form of its items:
 
-- Neighbor rooms: a threshold slab inside the wall thickness, or a black strip shows in each doorway.
-- Outside corners (L-shaped rooms): use a per-end extension, 0 where a point just past the end is
-  inside the floor polygon, and paint the slab end faces with the wall material, or they show as trim columns.
+- Neighbor rooms need a saddle/threshold inside the wall thickness, or you see a black strip in every doorway.
+- Outside corners (L-shaped rooms). Use per-end `ext` (0 where the probe point just past the end is inside the floor polygon), and paint slab end caps with the wall material (`paint`), or they show as white trim columns.
 - Build shapes and materials inside `@model` functions or helpers they call, not at module import. A
   module-level `bd` call loads the kernel in the script.
-- Furniture attached to a wall (built-ins, shelving with a back panel) goes in that wall's compound, or
-  its back shows as a phantom wall when the cutaway hides the real one.
-- Soffits and bulkheads: boxes along the walls that report the lower height, depth from photos (about
-  450 mm typical), stepping with wall jogs.
+- Furniture attached to a wall (built-ins, shelving with a back panel) must go in that wall's compound, or its back shows as a phantom wall when the cutaway hides the real one.
+- Soffits and bulkheads: walls under a soffit report the lower height. Model the soffit as boxes following those walls (depth from photos, about 450 mm typical), stepping with wall jogs.
 - A boolean result has no label, color or material. Set them after the last operation. A cut that
   removes everything returns an empty compound: test `result.solids()` before labeling.
 
@@ -252,13 +232,8 @@ with one function `build(ctx) -> bd.Compound` (or a `@model`), and one top-level
 area inside try/except and joins them. Write the shared BRIEF.md first
 ([BRIEF.example.md](../../scan-to-threejs/assets/BRIEF.example.md)): coordinates, the wall table of §2,
 soffits, reference files, capture commands, rules (own file only, performance budget, photo comparisons,
-stopping criterion, final report). Put the approved visual benchmark and the quality-first rule in
-every worker brief. Split broad areas so each item gets attention. Do not cap a worker at a quick pass.
-Review each worker's actual renders and ask for more work while its objects stay schematic. Give each
-worker its own `CAP_SESSION` and `CAP_OUT`. A worker renders
-its own area by exporting an assembly that calls only its area. Workers report shared-file problems
-instead of editing the shell. After integrating, grep labels across part files for duplicates, then tune
-lights on the whole room (materials-lights.md §8, §9).
+stopping criterion, final report). Include the approved visual benchmark and the quality-first requirement in every worker brief. Split broad assignments further when needed to give individual items proper attention; do not cap a worker at a quick pass. Review the worker's actual renders and request further refinement when its objects remain schematic. Give each worker its own `CAP_SESSION` (agent-browser session) and `CAP_OUT`. A worker renders
+its own area by exporting an assembly that calls only its area. Workers report shared-file problems (door handles, wall jogs) back instead of editing the shell; you fix those and integrate. After integrating: look for duplicate objects between parts (grep labels across part files), then tune lighting on the whole room: neutral hemisphere ground color (a warm one tints the ceiling), per-room exposure, and bloom with a high threshold (~4.5, scene-linear) so only HDR emissives (neon ×6, softbox faces ≈5) glow; lit walls must stay under it. The CAD fields are in materials-lights.md §8 and §9.
 
 ## 11. Multiple rooms and whole house
 
@@ -278,21 +253,11 @@ def house_loc(m):        # roomToHouse, 16 numbers -> cad Location (rigid matrix
 room_in_house = room.moved(house_loc(m))
 ```
 
-Apply the matrix itself (meters, +Y up) to the room's lights, cameras, walls and reference in the
-settings. Align separate scans through the shared doorway before modeling. Several scans of one room
-from one session start usually land in nearly the same frame: compare their table centers, and borrow
-furniture boxes RoomPlan found in one scan but not in another.
+Apply `roomToHouse` when assembling modeled rooms, their lights, reference layers and camera positions/directions. In the settings, apply the matrix itself (meters, +Y up) to the room's lights, cameras, walls and reference. With separate GLBs, align each room to its neighbor through the shared doorway (same opening, matching jamb positions) before modeling. Several scans of the same room from one session start usually land in nearly the same frame: compare their desk/table centers, and borrow furniture boxes RoomPlan found in one scan but not another.
 
 ## 12. HD pass (per-item detail)
 
-advanced-modeling.md "HD pass" holds as written. In CAD one item is one file `source/items/<item>.py`
-returning a labeled compound. Files starting with `_` are shared helpers. Remove the item's old block from
-its part file with a one-line pointer comment. Render one item alone, or the room without it, by exporting
-an assembly that calls only that item or leaves it out, for isolated and A/B comparisons. Use real product dimensions, custom geometry (revolve,
-extrude with fillet or chamfer, sweep along photo-traced splines), rectified photo crops for every label,
-graphic and screen (materials-lights.md §5), PBR maps, and photo comparisons until the significant
-differences are gone. Primitives are construction parts, not the final shape. Match recognizable toys
-and clutter one by one when the photos permit.
+advanced-modeling.md "HD pass" holds as written. Once layout is right, "looks like a 90s video game" is fixed per object, not globally: one worker per object group, each owning `source/items/<item>.py` (files starting with `_` are shared helpers; export an assembly that calls only that item, or leaves it out, for isolated/AB renders), removing the object's old block from its part file with a one-line pointer comment. In CAD one item file returns a labeled compound. What moved the needle: real product dimensions (look them up), custom geometry (revolve, extrude with fillet or chamfer, sweep along photo-traced splines), rectified photo crops for every label/graphic/screen (PIL perspective transform), CC0 PBR maps (fetch_textures.py), photo comparisons until the significant discrepancies are resolved. Photo crops follow materials-lights.md §5. Use primitives as construction components, not as substitutes for the final shape. Match recognizable toys and clutter individually when references permit; repeated generic toy cars or colored blocks are not equivalent to the photographed objects.
 
 ## 13. Physics tags
 
@@ -305,15 +270,10 @@ advanced-modeling.md "Physics tagging" holds. CAD parts carry no `userData`. Wri
 advanced-modeling.md "performance budget" and "Interactive viewer performance" hold. The model's share:
 
 - Build repeated parts once and place copies (`part.moved(loc)`).
-- Light count dominates frame time: about 8-9 lights per room, the shadowed key lights plus a few item
-  lights. Small glow lights go; emissive surfaces and bloom carry them. A/B removed lights against
-  photos. Keep the full rig in the source so it can be restored.
-- Transmission re-renders the scene each frame. Alpha (`opacity` below 1, no transmission) is the default
-  for glass, bottles, bins and lids when the comparisons show equivalent appearance. If refraction is
-  necessary for fidelity, retain it and optimize its cost rather than silently replacing it with visibly
-  inferior glass (materials-lights.md §11).
-- Clearcoat roughness below 0.05 under strong lights gives black frames. Anisotropy needs tangents:
-  check the comparison image for black or NaN pixels before keeping it.
+- **Forward-light count dominates.** Every light is evaluated on every lit pixel and HD physical materials make each one expensive, superlinearly (1 light ≈ 7 ms, 5 ≈ 15, 10 ≈ 40, 21 ≈ 84 ms). Budget ≈ 8–9 lights per room: the shadowed key lights + a few item lights; drop small "glow" point lights (emissive + bloom carry them). A/B the removed lights against photos — they rarely matter. Keep the full rig in the source so it can be restored.
+- Transmission and alpha: the CAD form of advanced-modeling.md "transmission is expensive" is in
+  materials-lights.md §11.
+- Clearcoat roughness < 0.05 under strong lights overflows half floats → black frames; anisotropy without tangents → NaNs. Check the comparison image for black or NaN pixels before keeping it.
 - The viewer merges static meshes by material: `optimize()` in `demos/cad-glb/index.ts` calls the
   runtime's `batchStatic`, kept apart per wall compound and ceiling part so the cutaway still works.
   `?nobatch` turns it off for an A/B comparison. The viewer also redraws only on change and scales
@@ -384,19 +344,17 @@ A fit needs one of these physical reasons, and no other:
 1. Wall slabs that run past each other at a corner (§2).
 2. Baseboard, crown and other trim runs that meet in a corner.
 3. A recessed fixture in its ceiling or wall cut.
-4. A mounted join: one part seated in the part it is fixed to in the real object (a base, flange, socket,
-   hinge or bracket), no deeper than the photos show.
+4. A mounted join inside one object: one part seated in a part of the same object that it is fixed to
+   (a base, flange, socket, hinge or bracket). A part pushed into a wall slab or into another object is
+   never reason 4. A join deeper than the seat the part needs is a fault, so `volume_mm3` is checked.
 
 In `source/notes.md`, list each fit with its reason number and its `volume_mm3`. A pair with none of these
 reasons is not a fit.
 
-An overlap that is not a fit:
-
-- Between two measured objects (each placed from the room JSON or a scan measurement): never move either
-  object and never change a measured size to clear it. Find the shape that is wrong in the photos and fix
-  that shape. If the photos do not show which shape is wrong, keep the overlap and report it as uncertainty
-  in `source/notes.md` and in the delivery claim (SKILL.md "Measure, model, compare").
-- Any other overlap: fix the shape or place that the photos show wrong.
+An overlap that is not a fit is a finding. Do not move a measured object merely to clear an overlap.
+Resolve it with the photos and the scan (Overlay, orthographic renders), and fix the shape or place they
+show wrong; a new place follows §5. RoomPlan boxes are bounds, not finished furniture. Record uncertainty rather than inventing measurements. When the photos and the
+scan do not decide, keep the overlap and report it in `source/notes.md` and in the delivery claim.
 
 Then look at each listed part in the matched-camera render of the photos that show it (SKILL.md
 "Delivery").

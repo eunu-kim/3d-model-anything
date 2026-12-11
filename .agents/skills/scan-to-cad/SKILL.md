@@ -21,7 +21,7 @@ Read [house-capture.md](../scan-to-threejs/references/house-capture.md) for iPho
 - Raw RoomPlan JSON supplies walls/openings and object bounds; it does not imply that photos or depth are present.
 - Depth-enabled bundles and saved LiDAR meshes: [reconstruct_bundle.py](../scan-to-threejs/scripts/reconstruct_bundle.py) builds the colored reference scan. [mesh_probe.py](../scan-to-threejs/scripts/mesh_probe.py) measures it inside a box. [photos_for.py](../scan-to-threejs/scripts/photos_for.py) lists the best photos of a point. [lights_from_photos.py](../scan-to-threejs/scripts/lights_from_photos.py) finds ceiling fixtures.
 
-Record room count, photo count, scan units and what each photo shows. Use meters, +Y up and floor zero for every file the viewer reads. Retain session-to-room and room-to-house transforms. Apply the same transformations to geometry, photo poses, lights and reference layers. Never infer session alignment from matching room names.
+Record room count, photo count, scan units and what each photo shows. Use meters, +Y up and floor zero. This holds for every file the viewer reads. Retain session-to-room and room-to-house transforms. Apply the same transformations to geometry, photo poses, lights and reference layers. Never infer session alignment from matching room names.
 
 The `cad` tool works in millimeters with +Z up. Build in cad units. The exported GLB root carries the rotation to +Y up and the scale to meters, so `room.glb` arrives in room coordinates. A cad point (x, y, z) mm is (x/1000, z/1000, -y/1000) m in the GLB. Write `scene-settings.json` in GLB coordinates; do not convert again. modeling-cad.md §1 has the conversion.
 
@@ -54,7 +54,7 @@ CAP_URL=http://localhost:5188 "$S/cmp.sh" plan 'room=cad-glb&view=top&ppm=110'
 PHOTO_DIR=data/web-assets/cad-glb/photos CAP_URL=http://localhost:5188 "$S/cmp_photo.sh" cad-glb 0 13 26
 ```
 
-These tools capture and stitch comparisons; they do not evaluate similarity. Inspect the results, identify concrete discrepancies (shape, position, size, color, texture scale, brightness, shadows), fix the largest, and repeat. Do not crop by non-black pixels: empty scan regions are evidence and cropping changes framing. Set `CAP_PYTHON` if Pillow is installed in another Python environment.
+These tools capture and stitch comparisons; they do not evaluate similarity. Inspect the results, identify concrete discrepancies, fix the largest, and repeat. Concrete discrepancies include shape, position, size, color, texture scale, brightness and shadows. Do not crop by non-black pixels: empty scan regions are evidence and cropping changes framing. Set `CAP_PYTHON` if Pillow is installed in another Python environment.
 
 Preserve visual quality while optimizing: favor reused parts, merged static meshes and idle rendering. Compare before/after full-quality images. Independently verify functionality and appearance; a build passing does not establish visual accuracy.
 
@@ -94,11 +94,11 @@ The viewer room `cad-glb` reads one folder: `data/web-assets/cad-glb/` of the pr
 
 ## Delivery
 
-Write into the run folder: `room.glb`, `scene-settings.json`, and `source/` (every build123d script and every texture PNG you wrote). When reference assets are intentionally absent, leave out the scan file and write `"reference": false`; Scan and Overlay are then off. Preserve photo poses for comparison tooling. Check the exported GLB (part count, bounds against the measured room size, floor at zero, textured materials carrying images), the settings fields against the rules, the relevant viewer modes (Rebuilt, Scan, Overlay, Layout, cutaway, walk) and browser errors. Include matched-camera evidence and explain which details are measured, modeled or approximate. House assembly uses validated placements, not a hard-coded example floor plan.
+Write into the run folder: `room.glb`, `scene-settings.json`, and `source/` (every build123d script and every texture PNG you wrote). Use `"reference": false` when reference assets are intentionally absent. Then leave out the scan file; Scan and Overlay are off. Preserve optional photo poses for comparison tooling. Check the exported GLB (part count, bounds against the measured room size, floor at zero, textured materials carrying images), the settings fields against the rules, the relevant viewer modes (Rebuilt, Scan, Overlay, Layout, cutaway, walk) and browser errors. Include matched-camera evidence and explain which details are measured, modeled or approximate. House assembly uses validated placements, not a hard-coded example floor plan.
 
 Before delivering, verify in this order:
 
-1. Run `cad model interference "$ID" --json --min-volume 1000` with a `--fit` for each part pair meant to overlap ([modeling-cad.md §16](references/modeling-cad.md)). It finds overlaps; it does not decide which shape is wrong. A fit names two different parts by the exact label paths the result prints and needs one of the physical reasons of modeling-cad.md §16. Never name an assembly against itself, a wall group or the room root. Never move a measured object or change a measured size to clear an overlap. Fix the shape that the photos show wrong. If the photos do not show which one is wrong, report the overlap as uncertainty, as "Measure, model, compare" says.
+1. Run `cad model interference "$ID" --json --min-volume 1000` with a `--fit` for each part pair meant to overlap ([modeling-cad.md §16](references/modeling-cad.md)). It finds overlaps; it does not decide which shape is wrong. A fit names two different parts by the exact label paths the result prints and needs one of the physical reasons of modeling-cad.md §16. Never name an assembly against itself, a wall group or the room root. Do not move a measured object merely to clear an overlap. Resolve the overlap with the photos and the scan (Overlay, orthographic renders), and fix the shape or place they show wrong; a new place follows modeling-cad.md §5. RoomPlan boxes are bounds, not finished furniture. Record uncertainty rather than inventing measurements.
 2. Render the photo cameras with `cmp_photo.sh` after the last export. For each object you report as built, open a render of a photo that shows it. Compare it with the photo at the viewing distance: position, size, facing, silhouette, construction, material scale, surface graphics and lighting. Fix the largest discrepancy and render again.
 3. Write the delivery claim from those renders, not from the code. An object that the code places but the render does not show is not built. Report it as hidden, with the part that hides it.
 
@@ -107,7 +107,7 @@ Before delivering, verify in this order:
 - A boolean or fuse returns a shape with no label or material. Set label and material after the last operation.
 - The exported color factor is the material's own `pbr` color. A color set on the part after the material wins over it.
 - Two children of one parent with the same label stop the build. Opening ids keep sibling labels apart.
-- UVs are meters with `normalize_uvs = False` (modeling.md §6): one repeat gives the same tiles per meter on every object. Check it on the largest face first.
+- UVs are meters on planar faces with `normalize_uvs = False` (modeling.md §6): one repeat gives the same tiles per meter on every planar face. A cylinder wraps once around, so set its repeat from its circumference. Check it on the largest face first.
 - A material without textures is exported as plain color. Do not expect a texture the script did not attach.
 - Do not trust a build that ran. Open the comparison images before saying a surface is right.
 - A part pushed into a wall or across a neighbor builds without error and can hide other parts. The overlap check of "Delivery" finds it, also inside a moved wall assembly (probed on a real scan-room build, modeling-cad.md §15). A finding is not a reason to move a measured object (modeling-cad.md §16).
