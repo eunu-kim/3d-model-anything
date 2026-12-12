@@ -54,13 +54,18 @@ Metalness is nearly always 0 or 1. Mixed values read as a mistake.
 
 ## 3. Texture maps on a material
 
-With this wheel the GLB export draws the color, normal and roughness maps; the cad skill's note that texture maps are not drawn in GLB does not apply to it. The exporter writes a material's maps into the GLB: images are embedded, texture coordinates are written, and repeat and rotation go into `KHR_texture_transform`. Slots:
+The exporter writes a material's maps into the GLB: images are embedded, texture coordinates are written, and repeat and rotation go into `KHR_texture_transform`. Slots:
 
 | Map on `pbr.maps` | GLB slot | Use |
 |---|---|---|
 | `color` | baseColorTexture | albedo, multiplied by the material color (`pbr` color; a color set on the part after the material replaces it). Tint a neutral map with `pbr` color, and use `"#ffffff"` for a map that carries its own color |
 | `normal` | normalTexture | surface relief |
-| `roughness` | metallicRoughnessTexture | roughness variation |
+| `roughness`, `metalness` | metallicRoughnessTexture | roughness variation; metal letters or inlays on a non-metal part |
+| `emissive` | emissiveTexture | a lit picture: screen, sign, shade. Needs `emissive="#ffffff"` |
+| `ao` | occlusionTexture | soft dark in folds and tufts |
+| `clearcoat_normal`, `transmission` | the material extensions | a smooth coat over grain; clear and opaque areas on one part |
+
+The values for sheen, clearcoat, specular, iridescence and anisotropy reach the GLB as well. An RGBA color map cuts a shape out: `alpha_test=0.5` gives a hard edge, `opacity=0.999` a soft one. There is no displacement in glTF: model the relief or use the normal map.
 
 ```python
 import base64, io
@@ -186,6 +191,7 @@ Material and light do not fix wrong shapes. Fix geometry first, then material, t
 - Oversized texture images slow export and the viewer. Share one map between parts.
 - Fuse results lose label, color and material. Set them after the last operation.
 - A file path as a map value crashes the export. Attach data URIs.
+- A colored glow (neon, LED strip) needs three parts, because the viewer tone maps the whole frame and turns a strong color pale: a thin core with a black base color and emissive strength about 7, half-clear glass around it at about 1, and the light on the wall as an emissive map that stays darker than the tube. One body with one value looks like painted plastic. Set `postprocessing.bloom` (section 9) so the core glows. Example: the cad skill's `techniques/variable_tube.py`.
 - Do not hide a wrong shape with a texture. Fix geometry first, then material, then light.
 - **`transmission` is expensive**: it re-renders the whole scene every frame. Prefer alpha (low `opacity`, no transmission) for bottles, bins, lids when comparisons show equivalent appearance. In CAD the same alpha default holds for glass and window glass (section 1). Keep transmission only where a matched comparison shows alpha visibly worse. If refraction is necessary for fidelity, retain it in the quality path and optimize its runtime cost rather than silently replacing it with visibly inferior glass. In CAD, pay that cost elsewhere: fewer lights, smaller maps.
 - Brightness errors usually come from exposure, environment intensity or hemisphere fill, not from every material color.
