@@ -37,7 +37,7 @@ Every API name below was run against the `cad` wheel this skill ships with. The 
 | `tube(points, radius)` | `bd.sweep(circle, path=bd.Spline(...))` |
 | `cushion` (RoundedBoxGeometry) | `bd.fillet(box.edges(), radius)` |
 | `pillow` (pinched ellipsoid) | a `bd.loft` of rectangles, smaller at each face, then `bd.fillet` |
-| throw on a CatmullRom curve | a band `bd.offset(bd.Wire([spline]), amount)` extruded across, or `bd.thicken` of a surface |
+| throw on a CatmullRom curve | a band `bd.offset(bd.Wire([spline]), amount)` extruded across; cloth over corners: `techniques/draped_cloth.py` |
 | `CylinderGeometry` with radius wobble | `bd.Spline(*points, periodic=True)` outline, extruded |
 | `mulberry32` scatter | `random.Random(seed)` scatter |
 | `place(group, [x, 0, z], rotY)` | `bd.Pos(...) * bd.Rot(0, 0, deg) * part` |
@@ -164,6 +164,8 @@ cutaway hides it with the wall (§8). A closed-path `bd.sweep` sweeps a picture/
 
 ## 5. Furniture recipes
 
+For an object seen close, the examples in `/opt/text-to-cad/skills/cad/references/techniques/README.md` come first; the short recipes below are for small or distant ones.
+
 Use the RoomPlan box as bounds. The box gives position, footprint, height and facing (room JSON frame: local +z is usually the front; confirm with a photo). The shape comes from the photos. Build each piece with its
 front toward local -Y. Place free-standing pieces by footprint from the top view: `bd.Pos(*cad_pt(obj["center"])) * bd.Rot(0, 0, math.degrees(obj["rotY"])) * piece`, where rotY turns local -Y (the front) to face where the piece faces (`atan2(dx, dz)` of the facing direction in the room JSON frame). Two frames meet here. The room JSON frame is meters, +Y up, front at local +z, and rotY turns about +Y. The CAD frame is millimeters, +Z up, front at local -Y. `cad_pt` is a proper rotation, so the same rotY turns about cad +Z with the same sign: `bd.Rot(0, 0, +math.degrees(rotY))`, plus, not minus, as for the scan `rotY` of §1 (rot_check.mjs).
 
@@ -176,10 +178,34 @@ measurement that disagrees); write the reason and the measurement in `source/not
 - **Upholstery:** `bd.fillet(bd.Box(...).edges(), radius)`. Pick edges with `.edges().filter_by(bd.Axis.Z)`
   or `.edges().group_by(bd.Axis.Z)[-1]` for different radii.
   Sectionals = base + arms + seat cushions with 6 mm gaps + back cushions tilted ~0.12 rad. Tilt with `bd.Rot`.
+- **Panelled doors, drawer fronts and wainscot:** a line in the normal map or a step of 1 mm does not read as a panel. Model the frame, the recess and the raised field with the depths seen in the photo (usually 6 to 12 mm). One function covers a flat recessed panel and a raised one:
+
+```python
+def frustum(near, far):
+    """Solid between two rectangles (y, half width, z low, z high), from flat faces. A loft or a tapered extrude makes free-form
+    slopes instead of planes, and a texture on those loses its size in meters."""
+    corners = lambda y, hw, lo, hi: [(-hw, y, lo), (hw, y, lo), (hw, y, hi), (-hw, y, hi)]
+    n, f = corners(*near), corners(*far)
+    sides = [[n[i], n[(i + 1) % 4], f[(i + 1) % 4], f[i]] for i in range(4)]
+    return bd.Solid(bd.Shell([bd.Face(bd.Wire.make_polygon(q)) for q in [n, f, *sides]]))
+
+def panelled(w, h, t, frame, recess=8.0, bevel=0.0):
+    """Door w x h x t (X, Z, Y), front at y=0 toward -Y. frame = width of the border; bevel > 0 raises the centre field."""
+    rect = lambda y, inset: (y, w / 2 - frame - inset, frame + inset, h - frame - inset)
+    slope = min(recess, 10.0)                                  # sloped inner edge of the frame: it catches the light
+    door = bd.Pos(0, t / 2, h / 2) * bd.Box(w, t, h)
+    door -= frustum(rect(0, 0), rect(recess, slope))
+    if bevel:                                                  # steep near the frame, flat toward the field
+        foot, knee, field = rect(recess, slope + 6), rect(recess * 0.45, slope + 6 + bevel * 0.35), rect(recess * 0.1, slope + 6 + bevel)
+        door += [frustum(foot, knee), frustum(knee, field)]
+    return door
+```
+
+  Several panels on one door: cut each field from the same box. Leave a 2 to 4 mm gap between doors.
 - **Pillows**: a `bd.loft` of rectangles on `bd.Plane.XY.offset(z)`, the full face size at mid-thickness and smaller at each face, with a fillet, an ellipsoid mapped onto a square with pinched sides. A plain `bd.scale(bd.Sphere(r), by=(sx, sy, sz))` has no pinch. Lean against backs: `bd.Rot(math.degrees(-0.3), 0, 0)` or close to it (about local X, top toward the back), and face the camera's likely view, since an edge-on pillow reads as a sheet.
-- **Throws/blankets**: a band (`bd.offset(bd.Wire([spline]), amount=3)` extruded across, or `bd.thicken` of a surface) laid along a `bd.Spline` that follows the cushion surfaces (seat → cushion front → top → behind), plus a few low-frequency sine folds. Draw the drape as a `bd.Spline` over those surfaces, make a band with `bd.offset(bd.Wire([curve]), amount=3)`, then `bd.make_face`
+- **Throws/blankets**: a band (`bd.offset(bd.Wire([spline]), amount=3)` extruded across, not `bd.thicken` of a fitted surface, which can give an empty or inside-out solid) laid along a `bd.Spline` that follows the cushion surfaces (seat → cushion front → top → behind), plus a few low-frequency sine folds. Draw the drape as a `bd.Spline` over those surfaces, make a band with `bd.offset(bd.Wire([curve]), amount=3)`, then `bd.make_face`
   if needed and `bd.extrude(band, amount=w / 2, both=True)`. Add a few low folds with control points.
-  Or make a surface with `bd.Face.make_surface_from_curves(a, b)` and `bd.thicken(face, amount)`.
+  Cloth that hangs over edges and corners: `techniques/draped_cloth.py`.
   A thin rectangle swept along a spline gave an invalid solid in the probe: do not use it.
 - **Turned things** (bowls, lamp shades, stools, pedestals): a profile of `bd.Polyline` or `bd.Spline` on `bd.Plane.XZ`, `bd.revolve(face, axis=bd.Axis.Z)`. Hollow it with
   `bd.offset(solid, amount=-wall, openings=top_face)`.

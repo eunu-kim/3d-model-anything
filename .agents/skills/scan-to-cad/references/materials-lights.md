@@ -54,13 +54,18 @@ Metalness is nearly always 0 or 1. Mixed values read as a mistake.
 
 ## 3. Texture maps on a material
 
-With this wheel the GLB export draws the color, normal and roughness maps; the cad skill's note that texture maps are not drawn in GLB does not apply to it. The exporter writes a material's maps into the GLB: images are embedded, texture coordinates are written, and repeat and rotation go into `KHR_texture_transform`. Slots:
+The exporter writes a material's maps into the GLB: images are embedded, texture coordinates are written, and repeat and rotation go into `KHR_texture_transform`. Slots:
 
 | Map on `pbr.maps` | GLB slot | Use |
 |---|---|---|
 | `color` | baseColorTexture | albedo, multiplied by the material color (`pbr` color; a color set on the part after the material replaces it). Tint a neutral map with `pbr` color, and use `"#ffffff"` for a map that carries its own color |
 | `normal` | normalTexture | surface relief |
-| `roughness` | metallicRoughnessTexture | roughness variation |
+| `roughness`, `metalness` | metallicRoughnessTexture | roughness variation; metal letters or inlays on a non-metal part |
+| `emissive` | emissiveTexture | a lit picture: screen, sign, shade. Needs `emissive="#ffffff"` |
+| `ao` | occlusionTexture | soft dark in folds and tufts |
+| `clearcoat_normal`, `transmission` | the material extensions | a smooth coat over grain; clear and opaque areas on one part |
+
+The values for sheen, clearcoat, specular, iridescence and anisotropy reach the GLB as well. Set `sheen_roughness` with every sheen: GLB reads a missing one as 0, which gives white sparks at the edges (Three.js reads 1). GLB has no sheen strength: darken `sheen_color` instead. An RGBA color map cuts a shape out: `alpha_test=0.5` gives a hard edge, `opacity=0.999` a soft one. There is no displacement in glTF: model the relief or use the normal map.
 
 ```python
 import base64, io
@@ -79,7 +84,77 @@ pbr.texture_rotation = 0         # degrees
 pbr.normalize_uvs = False        # False: UVs in meters, so repeat 3 = 3 tiles per meter on every object (modeling.md §6)
 ```
 
-Maps come from two sources. Draw them with Pillow (section 4), or download CC0 PBR maps with [fetch_textures.py](../../scan-to-threejs/scripts/fetch_textures.py) (`search`, `sheet` to look before choosing, `get <dir> name=site:asset[:neutral]`; it needs network access). Fabrics, carpet and leather use the `:neutral` grayscale color map tinted by `pbr` color; wood and stone keep their color maps. Load the downloaded JPEG with Pillow and attach it as a data URI.
+Maps come from three sources. Take the first one that fits the surface:
+
+1. **The repository's own photographed maps**, in `data/web-assets/textures/` (no network needed). Use them for wood, floorboards, carpet, cloth, leather and painted plaster: a drawn grain or weave looks flat beside them.
+2. **Drawn with Pillow** (section 4): plaid, stripes, tiles, rugs with a figure, stipple, and any other pattern the maps do not hold.
+3. **Downloaded** CC0 maps with [fetch_textures.py](../../scan-to-threejs/scripts/fetch_textures.py) (`search`, `sheet` to look before choosing, `get <dir> name=site:asset[:neutral]`), only when the network is reachable.
+
+| Set (`_diff`, `_nor`, `_rough` `.jpg`) | Surface | Repeat per meter | Normal strength |
+|---|---|---|---|
+| `woodfloor` | floorboards | 0.5 | 1 |
+| `oak`, `laminate` | furniture wood; laminate boards | 1.5 | 1 |
+| `carpet` | carpet, plain rugs | 1.2 | 1.2 |
+| `linen`, `wool` | woven cloth; thick or fuzzy cloth | 3 | 1.5 |
+| `leather` | leather | 1.5 | 0.8 |
+| `plaster` (`_nor` only) | painted walls and ceilings | 0.5 | 0.15 |
+
+More sets are in the subfolder `office-v2/`; write the folder in the name, for example `office-v2/lounge-veneer`:
+
+| Set in `office-v2/` | Surface | Repeat per meter |
+|---|---|---|
+| `builtins-cabinetry-cherry`, `builtins-cabinetry-sapele`, `lounge-veneer` | pale smooth wood; red-brown wood; dark figured veneer | 1.1, 1.4, 1.3 |
+| `printer-bench-butcher`, `shelf-props-oldwood`, `shell-floor` | butcher block; worn planks; pale narrow floorboards | 2, 2.2, 0.4 |
+| `decor-softfab`, `walls-wool`, `lounge-wool`, `wingfloor-muslin`, `decor-herringbone` | plain weaves; loose weave; herringbone cloth | count the threads |
+| `decor-felt`, `walls-felt`, `lounge-knit` (`_nor` only) | felt; knitted cloth | count the threads |
+| `wingfloor-nylon`, `desk-gear-nylon` (`_nor` only) | thin smooth synthetic; quilted cloth | 2, count the squares |
+| `lounge-leather`, `lounge-leatherw` (`_nor`, `_rough`) | fine leather grain | 7, 3 |
+| `wingfloor-cardboard`, `shelf-props-cardboard`, `desk-gear-cardboard` (`_nor` only) | clean cardboard; worn cardboard; ribs alone | 2, 3, 2 |
+| `wingfloor-steel`, `desk-gear-brushed` (`_nor`, `_rough`), `shelf-props-metal` | brushed steel; fine brushed metal; worn metal (`metalness=1`) | 1, 4, 6 |
+| `desk-gear-rubber` (`_nor`), `shelf-props-grip` | rubber; rough black grip | 6, 1 |
+| `shell-paint` (`_nor`, `_rough`) | roller-painted wall or door | 1.7 |
+
+The grain of a set runs along one image axis. Look at the map, then turn it with `pbr.texture_rotation` so it follows the part.
+
+The repeats are starting values. Open the map, count its boards or threads, and set the repeat so one unit is as large as in the photo. The function below scales the map so that its average is the color you ask for; give it the color from the photo. Reuse one material per finish.
+
+```python
+import base64, functools, io
+from pathlib import Path
+import numpy as np
+from PIL import Image
+
+TEXTURES = next(p for d in Path(__file__).resolve().parents if (p := d / "data/web-assets/textures").is_dir())
+
+def _uri(array):
+    buf = io.BytesIO()
+    Image.fromarray(np.clip(array, 0, 255).astype(np.uint8)).save(buf, "JPEG", quality=92)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+def _read(name):
+    return np.asarray(Image.open(TEXTURES / name).convert("RGB")).astype(float)
+
+@functools.cache
+def stock(name, set_name, color, repeat, strength=1.0, roughness=1.0, metalness=0.0):
+    """PbrProperties with a ready set; color "#rrggbb" is the average color of the finished surface."""
+    has = lambda slot: (TEXTURES / f"{set_name}_{slot}.jpg").exists()
+    pbr = PbrProperties.create(name, color="#ffffff" if has("diff") else color, metalness=metalness, roughness=roughness)
+    if has("diff"):
+        target = np.array([int(color[i:i + 2], 16) for i in (1, 3, 5)]) / 255
+        lin = (_read(f"{set_name}_diff.jpg") / 255) ** 2.2
+        if (target ** 2.2 / lin.mean((0, 1))).max() > 3:       # far from the map's own color: keep its figure, drop its hue
+            lin = np.repeat(lin.mean(2, keepdims=True), 3, 2)
+        lin *= target ** 2.2 / lin.mean((0, 1))
+        pbr.maps.color = _uri(np.clip(lin, 0, 1) ** (1 / 2.2) * 255)
+    if has("rough"):
+        pbr.maps.roughness = _uri(_read(f"{set_name}_rough.jpg"))
+    n = _read(f"{set_name}_nor.jpg") / 127.5 - 1
+    n[..., :2] *= strength
+    pbr.maps.normal = _uri((n / np.linalg.norm(n, axis=2, keepdims=True) + 1) * 127.5)
+    pbr.normalize_uvs = False
+    pbr.texture_repeat = (repeat, repeat)
+    return pbr
+```
 
 Attach data URIs only: a file path as a map value crashes the export. A map not attached is not exported. A material with no maps exports exactly as a plain color material. Embedded images grow the GLB and its load time. Share one map between parts, and size each map by the texel scale at the viewing distance (section 6), as the Three.js path does.
 
@@ -186,6 +261,7 @@ Material and light do not fix wrong shapes. Fix geometry first, then material, t
 - Oversized texture images slow export and the viewer. Share one map between parts.
 - Fuse results lose label, color and material. Set them after the last operation.
 - A file path as a map value crashes the export. Attach data URIs.
+- A colored glow (neon, LED strip) needs three parts, because the viewer tone maps the whole frame and turns a strong color pale: a thin core with a black base color and emissive strength about 7, half-clear glass around it at about 1, and the light on the wall as an emissive map that stays darker than the tube. One body with one value looks like painted plastic. Set `postprocessing.bloom` (section 9) so the core glows. Example: the cad skill's `techniques/variable_tube.py`.
 - Do not hide a wrong shape with a texture. Fix geometry first, then material, then light.
 - **`transmission` is expensive**: it re-renders the whole scene every frame. Prefer alpha (low `opacity`, no transmission) for bottles, bins, lids when comparisons show equivalent appearance. In CAD the same alpha default holds for glass and window glass (section 1). Keep transmission only where a matched comparison shows alpha visibly worse. If refraction is necessary for fidelity, retain it in the quality path and optimize its runtime cost rather than silently replacing it with visibly inferior glass. In CAD, pay that cost elsewhere: fewer lights, smaller maps.
 - Brightness errors usually come from exposure, environment intensity or hemisphere fill, not from every material color.

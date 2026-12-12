@@ -9,7 +9,7 @@ Use captured geometry as measurement evidence and posed photos as visual evidenc
 
 This skill is [scan-to-threejs](../scan-to-threejs/SKILL.md) with one change: geometry is written in build123d with the `cad` tool instead of Three.js. Every input, helper, check and quality bar of that skill holds here. Its vocabulary-neutral files are used from their place, by the links below. The CAD form of each Three.js call is in [modeling-cad.md](references/modeling-cad.md). Materials, textures, lights and render settings are in [materials-lights.md](references/materials-lights.md).
 
-Read the CAD grammar first: `/opt/text-to-cad/skills/cad/SKILL.md` (build123d, `@model`, `cad run`, `cad model export`, labels, materials) and its `references/build123d-modeling.md`.
+Read the CAD grammar first: `/opt/text-to-cad/skills/cad/SKILL.md` (build123d, `@model`, `cad run`, `cad model export`, labels, materials) and its `references/build123d-modeling.md`. Its `references/techniques/README.md` is a table of working examples: cushions, pillows, hanging cloth, rugs, wood grain, window joinery, mesh, screens, shades, lettering, plants, figures. Before you model such an object, read the one file of its row and reuse its functions with your own measured sizes and colors.
 
 ## Inputs and coordinates
 
@@ -27,7 +27,17 @@ The `cad` tool works in millimeters with +Z up. Build in cad units. The exported
 
 ## Project setup
 
-Read [project-layout.md](../scan-to-threejs/references/project-layout.md) for the companion viewer and commands. Its public office is an optional worked example, not the dimensions or quality requirement for another person's room. In an existing project, adapt to its conventions rather than copying over its application.
+Read [project-layout.md](../scan-to-threejs/references/project-layout.md) for the companion viewer and commands. Its public office is an optional worked example, not the dimensions or quality requirement for another person's room. The CAD side has the same three layers in Python:
+
+| Folder | Content |
+|---|---|
+| `packages/room_runtime_cad/` | the toolbox: `helpers.py` (box, cushion, lathe, sweep, tube, pillow, place, group), `walls.py`, `materials.py` (texture sets, `pbr`, `canvas_tex`), `canvas.py`. Same names and argument order as `packages/room-runtime`, in snake_case. Its README lists every function. Import it instead of writing these again |
+| `demos/office_v4_cad/`, on `demos/office_latest_cad/` and `demos/office_v2_cad/` | the same public office built with that toolbox: `index.py` (assembly, lights, scene-settings.json), `shell.py`, `parts/`, `items/`. Use it for structure and technique: how a chair, a plant, a cable or a drawn label is made |
+| `demos/office_v2_cad/LIMITS.md` | what a CAD GLB cannot hold, and what to do instead |
+
+Run with `PYTHONPATH` set to the project root. Arguments of the toolbox are meters, +Y up; the shapes it returns are in the `cad` frame.
+
+In an existing project, adapt to its conventions rather than copying over its application.
 
 Keep new personal captures and generated comparisons ignored by Git. The public demo explicitly includes selected office model assets; that is not permission to publish other captures. Set `S` to the sibling skill's actual `scripts` directory (`../scan-to-threejs/scripts`) and run helper commands from the target project.
 
@@ -88,6 +98,8 @@ The viewer room `cad-glb` reads one folder: `data/web-assets/cad-glb/` of the pr
 | `walk.floor` {`origin`, `du`, `dv`, `cols`, `rows`, `cells`} | `walkable()` | modeling-cad.md §8 |
 | `physics` {part label: tag} | `userData.physics` | modeling-cad.md §13 |
 | `reference` {`offset` [x, y, z], `rotY`}, or `false` | the scan placement (`SCAN_OFFSET`, azimuth rotation); `false` = no reference on purpose | modeling-cad.md §1 |
+| `models` [{`name`, `url`, `position`, `rotY`, `scale`, `shadows`}] | a loaded GLB model | a GLB made elsewhere, with its own textures. A CAD document cannot hold a mesh, so the viewer places it: put the file beside `room.glb`, `url` `/cad-glb/<file>`, meters, `rotY` radians about +Y. `shadows` false: it neither casts nor receives. Only for a file you were given; build everything else |
+| `additive` [material names] | `AdditiveBlending` | GLB cannot hold it: name the materials that only add light, such as the glow around neon |
 | `materialOverrides`, `objectOverrides` | | optional |
 
 `cameras.photos`: one entry per photo, in room JSON order, `{"url": "/cad-glb/photos/NNNN.jpg", "position", "forward", "up", "fovY", "aspect"}`, the fields copied from the room JSON (`PhotoPose`).

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { appURL } from '../../apps/room-viewer/src/asset-base';
@@ -100,6 +101,14 @@ export const cadGlb: RoomModule = {
     const group = new THREE.Group();
     group.name = 'cad-glb';
     group.add(gltf.scene);
+    // models[]: GLB files made elsewhere, with their own textures (a CAD document cannot hold a mesh); metres, +Y up, floor at y = 0
+    for (const m of settings.models ?? []) {
+      const o = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(appURL(m.url))).scene;
+      o.traverse((x) => { x.castShadow = x.receiveShadow = m.shadows !== false; });
+      o.name = m.name;
+      o.position.fromArray(m.position); o.rotation.y = m.rotY ?? 0; o.scale.setScalar(m.scale ?? 1);
+      group.add(o);
+    }
     group.updateMatrixWorld(true);
     const nodes: THREE.Object3D[] = [];
     gltf.scene.traverse((o) => { if (labelOf(o)) nodes.push(o); });
@@ -110,6 +119,12 @@ export const cadGlb: RoomModule = {
     gltf.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
+      // sharp at a low angle (floors, rugs, table tops), as the runtime's own textures are
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material])
+        for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.anisotropy = 8;
+      // GLB cannot hold additive blending: settings.additive names the materials that add light (glows, neon)
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material])
+        if (settings.additive?.includes(mat.name)) Object.assign(mat, { blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
       const id = m.userData.bakeId as string | undefined;
       const [cast, receive] = (id && settings.shadows?.[id]) || [true, true];
       m.castShadow = shadowsOn && cast; m.receiveShadow = shadowsOn && receive;
