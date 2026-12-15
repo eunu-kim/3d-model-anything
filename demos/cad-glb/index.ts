@@ -180,6 +180,22 @@ export const cadGlb: RoomModule = {
       group.add(wg);
       return { def, group: wg as THREE.Object3D };
     });
+    // Ceiling parts, then every named part under the CAD root, become children of the room group: a room object each,
+    // as in a Three.js room (one file each in a bake; a ceiling nested in another object cannot be named by the cutaway).
+    for (const o of ceilingNodes) group.attach(o);
+    const asm = gltf.scene.children.length === 1 ? gltf.scene.children[0] : gltf.scene;
+    for (const o of [...asm.children]) {
+      if (!o.name) continue;
+      if ((o as THREE.Mesh).isMesh) { // a part that is one mesh: a room object is a group that holds its meshes
+        const holder = new THREE.Group();
+        holder.name = o.name;
+        group.add(holder);
+        holder.attach(o);
+      } else group.attach(o);
+    }
+    let left = false;
+    gltf.scene.traverse((o) => { left ||= (o as THREE.Mesh).isMesh; });
+    if (!left) group.remove(gltf.scene); // an empty object would be a room object with nothing to draw
     const ceilBox = ceilingNodes.reduce((b, o) => b.expandByObject(o), new THREE.Box3());
     const wallTop: number = settings.wallTop ?? (ceilBox.isEmpty() ? box.max.y : ceilBox.min.y);
 
