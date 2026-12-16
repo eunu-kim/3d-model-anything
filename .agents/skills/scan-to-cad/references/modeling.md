@@ -24,7 +24,7 @@ angle (`rotY`, as printed) so walls run along the X and Z axes; everything downs
 Every toolbox function takes this frame and returns a shape in the CAD frame (millimeters, +Z up):
 room (x, y, z) m = CAD (1000x, −1000z, 1000y) mm. `cad_pt` and `cad_dir` are the only crossing.
 Make free shapes with the toolbox too (`outline` + `extrude`, `lathe`, `sweep`, `tube`), so no axis is turned by hand.
-A shape drawn in raw build123d is in the CAD frame: place it with `location(...)` or `place(...)`, and check its bounds in the built room.
+A shape drawn in raw build123d is in the CAD frame: place it with `location(...)` or `place(...)`.
 
 ## 2. Walls as data
 
@@ -91,8 +91,7 @@ A closed `sweep` of a profile around a rectangle makes a picture/mirror frame.
   sides. Lean against backs: `location(pos, (−0.3, 0, 0))`, and face the camera's likely view, since an
   edge-on pillow reads as a sheet.
 - **Throws/blankets**: a thin band laid along a curve that follows the cushion
-  surfaces (seat → cushion front → top → behind), plus a few low-frequency sine folds
-  (`make_drape` in `demos/office_v2_cad/items/lounge.py`; the cad skill's `techniques/draped_cloth.py`).
+  surfaces (seat → cushion front → top → behind), plus a few low-frequency sine folds.
 - **Turned things** (bowls, lamp shades, stools, pedestals): `lathe([[r, y], …], material)`.
 - **Bent things** (sconce arms, chair frames): `tube(points, radius, material)`.
 - **Organic tops** (live-edge tables): `extrude(outline(points, soft=…), …)` with radius wobble from summed sines.
@@ -108,7 +107,6 @@ A closed `sweep` of a profile around a rectangle makes a picture/mirror frame.
 - Fabrics, carpet and leather: CC0 normal + roughness maps with a *neutralized* grayscale color
   map (`fetch_textures.py get … :neutral`), tinted by the material color. Wood/stone keep their
   color maps. Patterns (plaid, stripes, paintings, rugs) are canvas textures drawn in code (`canvas_tex`).
-  The sets in `data/web-assets/textures/` are used with `textured(color, set, repeat)`.
 - UVs: `mesh()` projects in meters, so a `repeat` of 3 means 3 tiles per meter on
   every object regardless of size. `fit=True` on `pbr` covers each face once (label, screen, print).
 - Make a material once and share it. Two materials with one name are two finishes in the file,

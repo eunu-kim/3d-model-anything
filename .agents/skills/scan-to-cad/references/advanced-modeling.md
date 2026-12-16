@@ -50,7 +50,7 @@ object group, each owning `demos/<room>/items/<item>.py` (auto-loaded by `build_
 starting with `_` are shared helpers; `OFFICE_ITEMS=a` for isolated/AB renders), removing the
 object's old block from its part file with a one-line pointer comment. What moved the needle:
 real product dimensions (look them up), custom geometry (lathe/extrude-with-bevel/tube along photo-
-traced curves, and build123d lofts, fillets and booleans), rectified photo crops for every label/graphic/screen (PIL perspective transform),
+traced curves), rectified photo crops for every label/graphic/screen (PIL perspective transform),
 CC0 PBR maps (fetch_textures.py), photo comparisons until the significant discrepancies are resolved. Example brief:
 `../../scan-to-threejs/assets/BRIEF.example.md`.
 
@@ -59,7 +59,7 @@ every separable thing in scene-settings.json `physics`: part label → `{type:'d
 {type:'none'}` (shape: box/sphere/cylinder/hull/decompose; cables, glows, cloth → none). Each throwable
 must be its own labeled part (never merged into another part).
 
-Optimize runtime without lowering the visual acceptance standard. Prefer one part per material (`Parts`), reused shapes,
+Optimize runtime without lowering the visual acceptance standard. Prefer batching, reused shapes,
 idle rendering, and measured lighting changes before removing visible detail. Compare full-quality
 stills before and after optimization; keep a quality rendering path when a cheaper approximation
 visibly changes the result. Interactive responsiveness does not impose an authoring time budget.
@@ -74,9 +74,8 @@ Performance traps found the hard way (M1 Max, 1400×900):
   (low `opacity`, no transmission) for bottles, bins, lids when comparisons show
   equivalent appearance. If refraction is necessary for fidelity, retain it in the quality path
   and optimize its runtime cost rather than silently replacing it with visibly inferior glass.
-- The viewer merges static meshes by material (`packages/room-runtime/batch.ts`), per wall group, so wall-mounted parts
-  must be inside their wall group. Every part carries a full copy of its textures through a build: put the solids of one
-  material into one part (`Parts`, or `mesh(bd.Compound([solids]), material, name)`).
+- Merge static meshes by material (`packages/room-runtime/batch.ts`, `room.optimize()`), also in play mode (without
+  `static:true`, so dynamic bodies stay separate). Viewer may merge bodies too (`static:true`).
 - Clearcoat roughness < 0.05 under strong lights overflows half floats → black frames; anisotropy
   without tangents → NaNs. The viewer guards both globally (render.ts NaN-safe `opaque_fragment`).
 - Measure with fresh browser sessions (a reused session accumulates GPU memory and gets slower),

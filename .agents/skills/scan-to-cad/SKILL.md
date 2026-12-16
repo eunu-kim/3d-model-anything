@@ -38,12 +38,12 @@ Prepare photos in the converted room's array order with `prepare_photos.py`. Pre
 
 ```sh
 CAP_URL=http://localhost:5188 "$S/cmp.sh" plan 'room=cad-glb&view=top&ppm=110'
-PHOTO_DIR=data/web-assets/cad-glb/photos CAP_URL=http://localhost:5188 "$S/cmp_photo.sh" cad-glb 0 13 26
+CAP_URL=http://localhost:5188 "$S/cmp_photo.sh" cad-glb 0 13 26
 ```
 
 These tools capture and stitch comparisons; they do not evaluate similarity. Inspect the results, identify concrete discrepancies, fix the largest, and repeat. Do not crop by non-black pixels: empty scan regions are evidence and cropping changes framing. Set `CAP_PYTHON` if Pillow is installed in another Python environment.
 
-Preserve visual quality while optimizing: favor one part per material, reused shapes and idle rendering. Compare before/after full-quality images. Independently verify functionality and appearance; a build passing does not establish visual accuracy.
+Preserve visual quality while optimizing: favor batching, reused shapes and idle rendering. Compare before/after full-quality images. Independently verify functionality and appearance; a build passing does not establish visual accuracy.
 
 ## Delivery
 

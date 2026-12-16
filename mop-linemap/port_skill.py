@@ -29,8 +29,8 @@ EDITS["SKILL.md"] = [
     ("Set `S` to this skill's actual `scripts` directory", "Set `S` to the scan-to-threejs skill's actual `scripts` directory"),
     ("CAP_URL=http://localhost:5188 \"$S/cmp.sh\" plan 'room=my-room&view=top&ppm=110'\nCAP_URL=http://localhost:5188 \"$S/cmp_photo.sh\" my-room 0 13 26",
      "CAP_URL=http://localhost:5188 \"$S/cmp.sh\" plan 'room=cad-glb&view=top&ppm=110'\n"
-     "PHOTO_DIR=data/web-assets/cad-glb/photos CAP_URL=http://localhost:5188 \"$S/cmp_photo.sh\" cad-glb 0 13 26"),
-    ("favor batching, instancing and idle rendering", "favor one part per material, reused shapes and idle rendering"),
+     "CAP_URL=http://localhost:5188 \"$S/cmp_photo.sh\" cad-glb 0 13 26"),
+    ("favor batching, instancing and idle rendering", "favor batching, reused shapes and idle rendering"),
     ("Implement `RoomModule` and register it in `demos/index.ts`. Use `referenceAvailable: false` when reference assets are intentionally absent.",
      "Write `room.glb`, `scene-settings.json` and `source/` (every script and texture you wrote) into the run folder; "
      "[scene-settings.md](references/scene-settings.md) lists the files and fields. Use `\"reference\": false` when reference assets are intentionally absent."),
@@ -44,7 +44,7 @@ EDITS["references/project-layout.md"] = [
     ("- `demos/<id>/`: modeled room implementations; register in `demos/index.ts`.",
      "- `demos/<id>/`: modeled room implementations in Python: `index.py` (assembly, lights, scene-settings.json), `shell.py`, `parts/`, `items/`. Examples: `demos/office_v2_cad/`, `demos/office_latest_cad/`, `demos/office_v4_cad/`.\n"
      "- `demos/cad-glb/`: the viewer room that shows a built `room.glb`; it reads `data/web-assets/cad-glb/`."),
-    ("Run `npm ci`, then `npm run dev` from the project root. `npm run build` checks TypeScript and creates the viewer build; `npm run preview` serves it.",
+    ("Run `npm ci`, then `npm run dev` from the project root.",
      "Build a room with `cad run demos/<id>/index.py` (`PYTHONPATH` = project root); `cad` is on the path and needs no display server. "
      "The first `cad run` in a fresh container loads the CAD kernel (about 30 s, sometimes minutes on a slow disk): give that command a time limit of several minutes. "
      "Run `npm ci`, then `npm run dev` from the project root for the viewer."),
@@ -60,7 +60,7 @@ EDITS["references/modeling.md"] = [
     ("The scan is moved into this frame with `SCAN_OFFSET` in `dimensions.ts` (negated center and\nfloor height from `measure_scan.mjs`). If the wall azimuth isn't ~0°, rotate the scan by the\nnegative angle (`rotY`) so walls run along the X and Z axes; everything downstream assumes that.",
      "The scan is moved into this frame with `reference` `{offset, rotY}` in `scene-settings.json` (negated center and\nfloor height from `measure_scan.mjs`). If the wall azimuth isn't ~0°, rotate the scan by that\nangle (`rotY`, as printed) so walls run along the X and Z axes; everything downstream assumes that.\n\n"
      "Every toolbox function takes this frame and returns a shape in the CAD frame (millimeters, +Z up):\nroom (x, y, z) m = CAD (1000x, −1000z, 1000y) mm. `cad_pt` and `cad_dir` are the only crossing.\n"
-     "Make free shapes with the toolbox too (`outline` + `extrude`, `lathe`, `sweep`, `tube`), so no axis is turned by hand.\nA shape drawn in raw build123d is in the CAD frame: place it with `location(...)` or `place(...)`, and check its bounds in the built room."),
+     "Make free shapes with the toolbox too (`outline` + `extrude`, `lathe`, `sweep`, `tube`), so no axis is turned by hand.\nA shape drawn in raw build123d is in the CAD frame: place it with `location(...)` or `place(...)`."),
     ("`shell.ts` holds one `WallDef` per wall", "`shell.py` holds one `WallDef` per wall"),
     ("`length`, `thickness`, `openings`, `panels`, `baseboardGaps`.", "`length`, `thickness`, `openings`, `panels`, `baseboard_gaps`."),
     ("Parts are named from it (`casing-<id>`, `window-<id>`). When the\n  room opens, sibling names are checked once and every clash is listed in one error, with the\n  wall, kind and u/v range of each opening; rename the ids it lists.",
@@ -80,14 +80,14 @@ EDITS["references/modeling.md"] = [
     ("`cushion(size, center, radius)` (RoundedBoxGeometry + box UVs in meters).", "`cushion(size, center, radius, material)` (rounded box, texture in meters)."),
     ("`pillow([w, h, thickness])`, an ellipsoid", "`pillow([w, h, thickness], material)`, an ellipsoid"),
     ("rotation.x ≈ −0.3,", "`location(pos, (−0.3, 0, 0))`,"),
-    ("a PlaneGeometry laid along a CatmullRom curve that follows the cushion\n  surfaces (seat → cushion front → top → behind), plus a few low-frequency sine folds.",
-     "a thin band laid along a curve that follows the cushion\n  surfaces (seat → cushion front → top → behind), plus a few low-frequency sine folds\n  (`make_drape` in `demos/office_v2_cad/items/lounge.py`; the cad skill's `techniques/draped_cloth.py`)."),
+    ("a PlaneGeometry laid along a CatmullRom curve",
+     "a thin band laid along a curve"),
     ("`lathe([[r, y], …])`.", "`lathe([[r, y], …], material)`."),
     ("`tube(points, radius)`.", "`tube(points, radius, material)`."),
     ("CylinderGeometry with radius wobble from summed sines.", "`extrude(outline(points, soft=…), …)` with radius wobble from summed sines."),
     ("`place(group, [x, 0, z], rotY)`,\n  where rotY turns", "`place(shape, [x, 0, z], rot_y)`,\n  where rot_y turns"),
     ("(`fetch_textures.py get … :neutral`), tinted by `material.color`. Wood/stone keep their\n  color maps. Patterns (plaid, stripes, paintings, rugs) are canvas textures drawn in code.",
-     "(`fetch_textures.py get … :neutral`), tinted by the material color. Wood/stone keep their\n  color maps. Patterns (plaid, stripes, paintings, rugs) are canvas textures drawn in code (`canvas_tex`).\n  The sets in `data/web-assets/textures/` are used with `textured(color, set, repeat)`."),
+     "(`fetch_textures.py get … :neutral`), tinted by the material color. Wood/stone keep their\n  color maps. Patterns (plaid, stripes, paintings, rugs) are canvas textures drawn in code (`canvas_tex`)."),
     ("- UVs: `boxUV(geometry)` projects in meters, so a `repeat` of 3 means 3 tiles per meter on\n  every object regardless of size.",
      "- UVs: `mesh()` projects in meters, so a `repeat` of 3 means 3 tiles per meter on\n  every object regardless of size. `fit=True` on `pbr` covers each face once (label, screen, print)."),
     ("- **Preload** every texture before creating materials (`loadTextures()`). Cloning textures whose\n  image hasn't loaded spams \"Texture marked for update but no image data found\".",
@@ -120,19 +120,16 @@ EDITS["references/advanced-modeling.md"] = [
      "positions) before modeling. Put each room in its own module (`demos/<name>/`) that returns\nits compound and its settings (lights, walls for cutaway, walk floor, camera defaults, reference\nlayer, photos), join them in one `index.py`, and the viewer/capture page show the result\n(`?room=cad-glb`)."),
     ("object group, each owning `demos/<room>/items/<item>.ts` (auto-loaded by `import.meta.glob`, files\nstarting with `_` are shared helpers; `?items=a`, `?hideItems=a` for isolated/AB renders),",
      "object group, each owning `demos/<room>/items/<item>.py` (auto-loaded by `build_modules`, files\nstarting with `_` are shared helpers; `OFFICE_ITEMS=a` for isolated/AB renders),"),
-    ("custom geometry (lathe/extrude-with-bevel/tube along photo-\ntraced curves),", "custom geometry (lathe/extrude-with-bevel/tube along photo-\ntraced curves, and build123d lofts, fillets and booleans),"),
     ("CC0 PBR maps (fetch_textures.py), photo comparisons until the significant discrepancies are resolved. Example brief:\n`../assets/BRIEF.example.md`.",
      "CC0 PBR maps (fetch_textures.py), photo comparisons until the significant discrepancies are resolved. Example brief:\n`../../scan-to-threejs/assets/BRIEF.example.md`."),
     ("tag the top-level Object3D of\nevery separable thing `userData.physics = {type:'dynamic', mass, shape?, surface?} | {type:'static'} |\n{type:'none'}`",
      "tag the top-level part of\nevery separable thing in scene-settings.json `physics`: part label → `{type:'dynamic', mass, shape?, surface?} | {type:'static'} |\n{type:'none'}`"),
     ("must be its own object (never merged into a static batch).", "must be its own labeled part (never merged into another part)."),
     ("Optimize runtime without lowering the visual acceptance standard. Prefer batching, instancing,",
-     "Optimize runtime without lowering the visual acceptance standard. Prefer one part per material (`Parts`), reused shapes,"),
+     "Optimize runtime without lowering the visual acceptance standard. Prefer batching, reused shapes,"),
     ("Budget ≈ 8–9 lights per room: the shadowed key lights + a few `userData.keep` item lights; drop\n  small \"glow\" point lights (emissive + bloom carry them). Tag `userData.keep` *before* `addLight`\n  (the budget decides at that call; a tag set afterwards silently drops the light). A/B the removed lights against photos —\n  they rarely matter. Keep `?alllights` for the full rig.",
      "Budget ≈ 8–9 lights per room: the shadowed key lights + a few `keep=True` item lights (`ctx.add_light`); drop\n  small \"glow\" point lights (emissive + bloom carry them). A/B the removed lights against photos —\n  they rarely matter."),
     ("(`transparent`, low opacity, `depthWrite:false`)", "(low `opacity`, no transmission)"),
-    ("- Merge static meshes by material (`packages/room-runtime/batch.ts`, `room.optimize()`), also in play mode (without\n  `static:true`, so dynamic bodies stay separate). Viewer may merge bodies too (`static:true`).",
-     "- The viewer merges static meshes by material (`packages/room-runtime/batch.ts`), per wall group, so wall-mounted parts\n  must be inside their wall group. Every part carries a full copy of its textures through a build: put the solids of one\n  material into one part (`Parts`, or `mesh(bd.Compound([solids]), material, name)`)."),
     ("anisotropy\n  without tangents → NaNs. Floor/guard both globally (render.ts NaN-safe `opaque_fragment`).",
      "anisotropy\n  without tangents → NaNs. The viewer guards both globally (render.ts NaN-safe `opaque_fragment`)."),
 ]
