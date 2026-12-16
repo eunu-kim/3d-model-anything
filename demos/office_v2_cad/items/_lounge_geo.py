@@ -105,7 +105,7 @@ def _fitted(shape, face, material, scale):
         up = bd.Vector(0, 1, 0) if abs(n.Z) > 0.9 else bd.Vector(0, 0, 1)
         du, dv = (face.position_at(*b) - face.position_at(*a) for a, b in (((0.4, 0.5), (0.6, 0.5)), ((0.5, 0.4), (0.5, 0.6))))
         turn = 90 if abs(du.normalized().dot(up)) > abs(dv.normalized().dot(up)) + 0.1 else 0
-    size = (w * rv, h * ru) if turn else (w * ru, h * rv)
+    size = (h * ru, w * rv) if turn else (w * ru, h * rv)
     if not material.pbr.maps.color:  # relief only: neither the direction nor the exact length shows
         size, turn = (4.0 ** round(math.log(size[0] * size[1], 16)),) * 2, 0
     elif min(size) < 0.15:  # a small part of a tile

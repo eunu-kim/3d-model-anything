@@ -147,7 +147,7 @@ def _sample_curve(points, steps=40):
 
 
 def _uv_rates(P, T, idx, kind, center=(0, 0, 0), cl=None):
-    """Area-weighted median |du|,|dv| per metre along and around on side triangles."""
+    """Area-weighted median signed du, dv per metre along and around on side triangles."""
     tri = idx.reshape(-1, 3)
     p0, p1, p2 = P[tri[:, 0]], P[tri[:, 1]], P[tri[:, 2]]
     E1, E2 = p1 - p0, p2 - p0
@@ -176,7 +176,7 @@ def _uv_rates(P, T, idx, kind, center=(0, 0, 0), cl=None):
         out = np.zeros((len(d), 2))
         for i in np.nonzero(ok)[0]:
             ab = np.linalg.lstsq(np.stack([E1[i], E2[i]], 1), d[i], rcond=None)[0]
-            out[i] = np.abs(ab[0] * dT1[i] + ab[1] * dT2[i])
+            out[i] = ab[0] * dT1[i] + ab[1] * dT2[i]
         return out
 
     ra, rr = rate(along), rate(around)
@@ -201,11 +201,11 @@ def _glb_uv_rates(shape, kind, cl=None):
             P = _accessor(gltf, blob, pr["attributes"]["POSITION"]).astype(float)
             P = (np.c_[P, np.ones(len(P))] @ W.T)[:, :3]
             tx = gltf["materials"][pr["material"]].get("pbrMetallicRoughness", {}).get("baseColorTexture", {}).get("extensions", {}).get("KHR_texture_transform", {})
-            T = _accessor(gltf, blob, pr["attributes"]["TEXCOORD_0"]).astype(float) * np.array(tx.get("scale", [1.0, 1.0]))
             rot = tx.get("rotation", 0.0)
-            if rot:
-                c, s = math.cos(rot), math.sin(rot)
-                T = T @ np.array([[c, -s], [s, c]])
+            sx, sy = tx.get("scale", [1.0, 1.0])
+            c, s = math.cos(rot), math.sin(rot)
+            uv0 = _accessor(gltf, blob, pr["attributes"]["TEXCOORD_0"]).astype(float)
+            T = np.c_[sx * (c * uv0[:, 0] + s * uv0[:, 1]), sy * (-s * uv0[:, 0] + c * uv0[:, 1])]
             Ps.append(P)
             Ts.append(T)
             Is.append(_accessor(gltf, blob, pr["indices"]).astype(int) + off)
@@ -239,10 +239,11 @@ def _three_lathe_rates(points, repeat, segments=32, sub=16):
         for r, y, v in prof:
             P.append((r * math.sin(phi), y, r * math.cos(phi)))
             T.append((u * ru, v * rv))
+    flip_n = math.dist(points[0], points[-1]) >= 1e-4 and points[-1][1] < points[0][1]
     for i in range(segments):
         for j in range(m - 1):
             a, b = i * m + j, (i + 1) * m + j
-            idx.extend((a, b, a + 1, b, b + 1, a + 1))
+            idx.extend((a, a + 1, b, b, a + 1, b + 1) if flip_n else (a, b, a + 1, b, b + 1, a + 1))
     return _uv_rates(np.array(P, float), np.array(T, float), np.array(idx, int), "lathe")
 
 
@@ -281,30 +282,42 @@ def test_round_parts_uv():
         au, av, rru, rrv = rates
         along_rate, other_along = (au, av) if want_axis == "u" else (av, au)
         around_rate, other_around = (rrv, rru) if want_axis == "u" else (rru, rrv)
-        if not (along_rate > other_along * 2):
-            bad.append(f"{label}: expected along={want_axis}, got au={au:.2f} av={av:.2f}")
+        want_along_glb = want_along if want_axis == "u" else -want_along
+        want_around_glb = -want_around if want_axis == "u" else want_around
+        if not (abs(along_rate) > abs(other_along) * 2):
+            bad.append(f"{label}: expected along={want_axis}, got au={au:+.2f} av={av:+.2f}")
             return
-        if not (around_rate > other_around * 2):
-            bad.append(f"{label}: expected around={'v' if want_axis == 'u' else 'u'}, got ru={rru:.2f} rv={rrv:.2f}")
+        if not (abs(around_rate) > abs(other_around) * 2):
+            bad.append(f"{label}: expected around={'v' if want_axis == 'u' else 'u'}, got ru={rru:+.2f} rv={rrv:+.2f}")
             return
-        err_a = abs(along_rate - want_along) / want_along
-        err_r = abs(around_rate - want_around) / want_around
-        if err_a > 0.10:
-            bad.append(f"{label}: along={want_axis} {along_rate:.2f} vs three {want_along:.2f} ({err_a:.1%} off)")
-        if err_r > 0.10:
-            bad.append(f"{label}: around {around_rate:.2f} vs three {want_around:.2f} ({err_r:.1%} off)")
+        if along_rate * want_along_glb <= 0:
+            bad.append(f"{label}: along={want_axis} sign {along_rate:+.2f} vs want {want_along_glb:+.2f}")
+        elif abs(along_rate - want_along_glb) / abs(want_along_glb) > 0.10:
+            err_a = abs(along_rate - want_along_glb) / abs(want_along_glb)
+            bad.append(f"{label}: along={want_axis} {along_rate:+.2f} vs want {want_along_glb:+.2f} ({err_a:.1%} off)")
+        if around_rate * want_around_glb <= 0:
+            bad.append(f"{label}: around sign {around_rate:+.2f} vs want {want_around_glb:+.2f}")
+        elif abs(around_rate - want_around_glb) / abs(want_around_glb) > 0.10:
+            err_r = abs(around_rate - want_around_glb) / abs(want_around_glb)
+            bad.append(f"{label}: around {around_rate:+.2f} vs want {want_around_glb:+.2f} ({err_r:.1%} off)")
 
-    # 1. Lathe: 2, 3, 8 points; with wall (2 and 3 pts); closed rings (square and curved); fit=True
+    # 1. Lathe: 2, 3, 8 points; narrow/wide top; top-to-bottom; with wall (2 and 3 pts); closed rings (square and curved); fit=True
     vase8 = [(0.05, 0), (0.12, 0.05), (0.15, 0.15), (0.13, 0.25), (0.08, 0.32), (0.06, 0.38), (0.07, 0.42), (0.075, 0.45)]
     lathe_cases = [
-        ("lathe-2", [(0.15, 0), (0.12, 0.3)], None, mat, 1),
-        ("lathe-3-sharp", [(0.1, 0), (0.2, 0.2), (0.15, 0.4)], None, mat, 2),
+        ("lathe-2", [(0.15, 0), (0.12, 0.3)], None, mat, 2),
+        ("lathe-narrow-top", [(0.2, 0), (0.1, 0.3)], None, mat, 2),
+        ("lathe-wide-top", [(0.1, 0), (0.2, 0.3)], None, mat, 1),
+        ("lathe-top-down-narrow", [(0.1, 0.3), (0.2, 0)], None, mat, 2),
+        ("lathe-top-down-wide", [(0.2, 0.3), (0.1, 0)], None, mat, 2),
+        ("lathe-top-down-straight", [(0.1, 0.3), (0.1, 0)], None, mat, 2),
+        ("lathe-top-down-soft", [(0.14, 0.4), (0.15, 0.2), (0.1, 0)], None, mat, 2),
+        ("lathe-3-sharp", [(0.1, 0), (0.2, 0.2), (0.15, 0.4)], None, mat, 3),
         ("lathe-3-soft", [(0.1, 0), (0.15, 0.2), (0.14, 0.4)], None, mat, 2),
         ("lathe-8", vase8, None, mat, 2),
         ("lathe-8-fit", vase8, None, mat_fit, 2),
-        ("lathe-wall-2", [(0.2, 0), (0.12, 0.25)], 0.005, mat, 1),
-        ("lathe-wall-3", [(0.2, 0), (0.18, 0.15), (0.12, 0.3)], 0.005, mat, 2),
-        ("lathe-ring-box", [(0.1, 0), (0.2, 0), (0.2, 0.2), (0.1, 0.2), (0.1, 0)], None, mat, 1),
+        ("lathe-wall-2", [(0.2, 0), (0.12, 0.25)], 0.005, mat, 2),
+        ("lathe-wall-3", [(0.2, 0), (0.18, 0.15), (0.12, 0.3)], 0.005, mat, 3),
+        ("lathe-ring-box", [(0.1, 0), (0.2, 0), (0.2, 0.2), (0.1, 0.2), (0.1, 0)], None, mat, 2),
         ("lathe-ring-arc", arc(0.2, 0.2, 0.05, 0, 2 * math.pi, steps=12), None, mat, 2),
     ]
     for label, pts, wall, m, want_prims in lathe_cases:
@@ -320,6 +333,7 @@ def test_round_parts_uv():
     pts8 = [(0, 0, 0), (0.2, 0.1, 0), (0.4, 0, 0.1), (0.6, 0.15, 0.1), (0.8, 0, 0), (1, 0.1, -0.1), (1.2, 0, 0), (1.4, 0.1, 0)]
     tube_cases = [
         ("tube-2", [(0, 0, 0), (0, 0.5, 0)], 0.05, mat, False, 1),
+        ("tube-2-tilted", [(0, 0, 0), (0.6, 0.2, 0.1)], 0.02, mat, False, 1),
         ("tube-3", pts3, 0.03, mat, False, 2),
         ("tube-3-fit", pts3, 0.03, mat_fit, False, 2),
         ("tube-5", pts5, 0.02, mat, False, None),
@@ -345,18 +359,23 @@ def test_round_parts_uv():
         if force_faceted and prims > 25:
             bad.append(f"{label}: expected ring quads to share variants (<=25 prims), got {prims}")
 
-    # 3. Cylinder: 6, 8, 24 segments, fit=True; caps stay 0..1
-    for label, seg, m, want_prims in (
-        ("cyl-6", 6, mat, 2),
-        ("cyl-8", 8, mat, 2),
-        ("cyl-8-fit", 8, mat_fit, 2),
-        ("cyl-24", 24, mat, 1),
-        ("cyl-24-fit", 24, mat_fit, 1),
+    # 3. Cylinder & cone: 6, 8, 24 segments, fit=True; narrow and wide top cones; caps stay 0..1
+    for label, rt, rb, seg, m, want_prims in (
+        ("cyl-6", 0.2, None, 6, mat, 2),
+        ("cyl-8", 0.2, None, 8, mat, 2),
+        ("cyl-8-fit", 0.2, None, 8, mat_fit, 2),
+        ("cyl-24", 0.2, None, 24, mat, 1),
+        ("cyl-24-fit", 0.2, None, 24, mat_fit, 1),
+        ("cone-narrow-top", 0.1, 0.2, 24, mat, 2),
+        ("cone-wide-top", 0.2, 0.1, 24, mat, 1),
+        ("cone-8-narrow-top", 0.1, 0.2, 8, mat, 2),
     ):
-        r, h = 0.2, 0.5
-        want_a = rv / h
-        want_r = ru / (seg * 2 * r * math.sin(math.pi / seg))
-        got, prims, gltf, blob = _glb_uv_rates(cylinder(r, h, (0, 0, 0), m, segments=seg, name=label), "cylinder")
+        h = 0.5
+        r0 = rt if rb is None else rb
+        r_med = math.sqrt((rt * rt + r0 * r0) / 2)
+        want_a = rv / math.hypot(h, rt - r0)
+        want_r = ru / (2 * math.pi * r_med) if seg > 8 else ru / (seg * 2 * r_med * math.sin(math.pi / seg))
+        got, prims, gltf, blob = _glb_uv_rates(cylinder(rt, h, (0, 0, 0), m, segments=seg, radius_bottom=rb, name=label), "cylinder")
         check(label, got, "v", want_a, want_r)
         if prims != want_prims:
             bad.append(f"{label}: expected {want_prims} primitive(s), got {prims}")
@@ -460,6 +479,55 @@ def test_window_glass_shadows():
     w1_names = [n["name"] for n in w1_gltf["nodes"] if "name" in n]
     assert "window-left/window-north-left-glass" in w1_names
     assert any(is_part(n, "window-north-left-glass") for n in w1_names)
+
+
+def test_lounge_geo_turned_uv():
+    """A turned curved face in _lounge_geo has ru repeats per metre along its picture's x and rv along its y."""
+    from demos.office_v2_cad.items._lounge_geo import Batch, rbox
+
+    ru, rv = 2.0, 5.0
+    tex = image_tex(np.full((16, 16, 3), 128, dtype=np.uint8), repeat=(ru, rv), jpeg=False)
+    mat = pbr("lounge-stripe", map=tex, fit=False)
+    b = Batch("turned")
+    b.add(rbox(0.8, 0.4, 0.6, 0.12), mat)
+    gltf, blob = _export_glb(b.build(), "turned")
+    checked = 0
+    for _, mi, W in _world_mats(gltf):
+        for pr in gltf["meshes"][mi]["primitives"]:
+            tx = gltf["materials"][pr["material"]].get("pbrMetallicRoughness", {}).get("baseColorTexture", {}).get("extensions", {}).get("KHR_texture_transform", {})
+            rot = tx.get("rotation", 0.0)
+            if abs(rot) < 0.1:
+                continue
+            sx, sy = tx.get("scale", [1.0, 1.0])
+            c, s = math.cos(rot), math.sin(rot)
+            P = _accessor(gltf, blob, pr["attributes"]["POSITION"]).astype(float)
+            P = (np.c_[P, np.ones(len(P))] @ W.T)[:, :3]
+            if (P.max(0) - P.min(0)).max() > 50:
+                P = P / 1000
+            uv0 = _accessor(gltf, blob, pr["attributes"]["TEXCOORD_0"]).astype(float)
+            T = np.c_[sx * (c * uv0[:, 0] + s * uv0[:, 1]), sy * (-s * uv0[:, 0] + c * uv0[:, 1])]
+            tri = _accessor(gltf, blob, pr["indices"]).astype(int).reshape(-1, 3)
+            p0, p1, p2 = P[tri[:, 0]], P[tri[:, 1]], P[tri[:, 2]]
+            E1, E2 = p1 - p0, p2 - p0
+            dT1, dT2 = T[tri[:, 1]] - T[tri[:, 0]], T[tri[:, 2]] - T[tri[:, 0]]
+            n = np.cross(E1, E2)
+            area = np.linalg.norm(n, axis=1) / 2
+            n = n / np.maximum(np.linalg.norm(n, axis=1), 1e-30)[:, None]
+            # Per triangle, |grad u| = repeats per metre along picture's x, |grad v| = repeats per metre along picture's y
+            gu, gv = [], []
+            for i in np.nonzero(area > 1e-10)[0]:
+                # orthonormal tangent basis (e1, e2) in the triangle plane
+                e1 = E1[i] / np.linalg.norm(E1[i])
+                e2 = np.cross(n[i], e1)
+                J = np.array([[E1[i] @ e1, E1[i] @ e2], [E2[i] @ e1, E2[i] @ e2]])
+                g = np.linalg.solve(J, np.vstack([dT1[i], dT2[i]]))  # 2x2: rows are e1, e2; cols are u, v
+                gu.append(float(np.linalg.norm(g[:, 0])))
+                gv.append(float(np.linalg.norm(g[:, 1])))
+            med_u, med_v = float(np.median(gu)), float(np.median(gv))
+            assert abs(med_u - ru) / ru < 0.10, f"turned face x rate {med_u:.2f} vs ru {ru:.2f}"
+            assert abs(med_v - rv) / rv < 0.10, f"turned face y rate {med_v:.2f} vs rv {rv:.2f}"
+            checked += 1
+    assert checked > 0, "no turned face found on rbox"
 
 
 if __name__ == "__main__":
