@@ -48,7 +48,7 @@ The functions of `packages/room-runtime`, for rooms made in CAD (build123d + cad
 | `pbr(name, color=, roughness=1, metalness=0, map=, normal_map=, normal_scale=1, roughness_map=, metalness_map=, emissive=, emissive_intensity=, emissive_map=, ao_map=, alpha_map=, side=, fit=False, **values)` | MeshStandardMaterial and MeshPhysicalMaterial (clearcoat, sheen, sheen_color, transmission, ior, opacity ...) |
 | `basic(name, color="#ffffff", intensity=1, map=None, alpha=None, additive=False, **values)` | MeshBasicMaterial; intensity above 1 is an HDR color; `alpha`: RGBA texture for a soft glow; `additive=True`: AdditiveBlending |
 | `additive_names()` | write this list to scene-settings.json `additive`; the viewer blends these materials by name |
-| `textured(color, set, repeat=1, diffuse=True, normal_scale=1, roughness=1, side=None, name=None, **values)` | the texture set `<set>_diff/_nor/_rough.jpg`. `color` multiplies the picture: `#ffffff` shows it as it is, a color fits a grey picture |
+| `textured(color, set, repeat=1, diffuse=True, normal_scale=1, roughness=1, side=None, name=None, **values)` | the texture set `<set>_diff/_nor/_rough.jpg` |
 | `tint(material, name, repeat=None, **changes)` | copy with another name, repeat or values |
 | `plaster(color, name)` | wall paint with plaster relief |
 | `materials()` | the shared palette: `.oak`, `.brass`, `.wood_floor` ... (`.names()`) |

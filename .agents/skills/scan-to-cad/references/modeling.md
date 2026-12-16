@@ -108,8 +108,7 @@ A closed `sweep` of a profile around a rectangle makes a picture/mirror frame.
 - Fabrics, carpet and leather: CC0 normal + roughness maps with a *neutralized* grayscale color
   map (`fetch_textures.py get … :neutral`; `textured(color, set, repeat)` for the sets in
   `data/web-assets/textures/`), tinted by the material color. Wood/stone keep their
-  color maps: `textured` multiplies the map by `color`, so `#ffffff` shows the wood as photographed and a wood
-  color on top darkens it a second time. Patterns (plaid, stripes, paintings, rugs) are canvas textures drawn in code (`canvas_tex`).
+  color maps. Patterns (plaid, stripes, paintings, rugs) are canvas textures drawn in code (`canvas_tex`).
 - UVs: `mesh()` projects in meters, so a `repeat` of 3 means 3 tiles per meter on
   every object regardless of size. `fit=True` on `pbr` covers each face once (label, screen, print).
 - Make a material once and share it. Two materials with one name are two finishes in the file,
