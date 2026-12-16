@@ -400,7 +400,7 @@ def build(ctx):
     decal(side_glow, 0.59, 0.575, (1.5495, 1.2825, 2.895), (0, -math.pi / 2, 0))  # east wall, faces -x; u=0 at the front
     # light from the strip onto the cubby floor and props
     # (one wide spot centred on the strip, not one per half: every forward light costs every lit pixel)
-    ctx.add_light(light("SpotLight", "cubby-wash", "#e8e8a0", 4, (0.95, 1.54, 2.62), (0.95, 0.95, 2.75), distance=2.4, angle=1.05, penumbra=0.7, decay=2),
+    ctx.add_light(light("SpotLight", "cubby-wash", "#e8e8a0", 4, (0.95, 1.54, 2.62), look=(0.95, 0.95, 2.75), distance=2.4, angle=1.05, penumbra=0.7, decay=2),
                   keep=True)  # paler + dimmer: photo 62
 
     # ================================================================= HOT x TIPS neon

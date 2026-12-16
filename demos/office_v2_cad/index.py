@@ -38,14 +38,14 @@ def base_lights():
     for i in SHADOWED:
         x, z, role = POT_LIGHTS[i]
         # 4" LED wafer: a wide cone with full penumbra is close to its Lambertian (cos) beam
-        lights.append(light("SpotLight", f"pot-{role}", "#fff0de", 16, (x, pot_height(x, z) - 0.015, z), (x, 0, z), shadow,
+        lights.append(light("SpotLight", f"pot-{role}", "#fff0de", 16, (x, pot_height(x, z) - 0.015, z), look=(x, 0, z), shadow=shadow,
                             distance=0, decay=2, angle=math.radians(84), penumbra=1))
     # daylight through the two east windows: soft area lights filling the window openings
     wall = WALLS[0]
     for o in wall.openings:
         h = o.v1 - o.v0
         x, y, z = wall.origin[0] - 0.02, o.v0 + h / 2, wall.origin[2] + (o.u0 + o.u1) / 2
-        lights.append(light("RectAreaLight", f"daylight-{o.id}", "#e6efff", 3.5, (x, y, z), (x - 1, y - 0.25, z), width=o.u1 - o.u0, height=h))
+        lights.append(light("RectAreaLight", f"daylight-{o.id}", "#e6efff", 3.5, (x, y, z), look=(x - 1, y - 0.25, z), width=o.u1 - o.u0, height=h))
     return lights
 
 

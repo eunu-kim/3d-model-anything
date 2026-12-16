@@ -7,7 +7,7 @@ import build123d as bd
 from packages.room_runtime_cad.walls import wall_location
 
 
-def light(type, name, color, intensity, position, look=None, shadow=None, **values):
+def light(type, name, color, intensity, position, *, look=None, shadow=None, **values):
     """One entry of scene-settings.json `lights`, with the names and units of the three.js light. look: the point the light looks at.
     shadow: the light casts shadows with these values (mapSize, bias, normalBias, radius, blurSamples, near, far, intensity: all are needed)."""
     quaternion = [0.0, 0.0, 0.0, 1.0]
