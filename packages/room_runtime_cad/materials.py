@@ -385,5 +385,5 @@ def materials():
         "bulb_glow": lambda: basic("bulb", "#fff4dc"),
         "pot_light_trim": plain("#f4f2ee", 0.4),
         "painting": lambda: pbr("painting", map=painting_texture(), roughness=0.8, fit=True),
-        "kilim": lambda: pbr("kilim", map=kilim_texture(), roughness=1, fit=True),
+        "kilim": lambda: pbr("kilim", map=kilim_texture(), roughness=1),
     })

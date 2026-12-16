@@ -105,6 +105,19 @@ def _metric(shape, material):
         paint(shape, faces, _variants[key][0])
 
 
+def _fitted(material):
+    """Variant of material with normalize_uvs=True (0..1 per face, times repeat) for round shapes whose upstream geometry has 0..1 UVs."""
+    if material is None or not material.pbr.texture_repeat or material.pbr.normalize_uvs:
+        return material
+    key = (id(material), "fit")
+    if key not in _variants:
+        from bd_materials import FinishedMaterial
+        q = material.pbr.override()
+        q.normalize_uvs = True
+        _variants[key] = (FinishedMaterial(material.material, pbr=q), material)  # keeps the key's object alive
+    return _variants[key][0]
+
+
 def mesh(shape, material, name=None, metric=True):
     """Give a shape its material and label. metric: textures keep their size per metre on curved faces too."""
     if name:
@@ -399,7 +412,7 @@ def lathe(points, material, name=None, wall=None, angle=2 * math.pi):
             edges.append(bd.Line((0, y0), (r0, y0)))
     face = bd.Plane.XZ * bd.Face(bd.Wire(edges))
     s = _outward(bd.Solid.revolve(face, math.degrees(angle), bd.Axis.Z))
-    return mesh(bd.Rot(0, 0, -90) * s, material, name)  # three starts a turn at +z
+    return mesh(bd.Rot(0, 0, -90) * s, _fitted(material), name)  # three starts a turn at +z
 
 
 def _outward(s):
@@ -443,7 +456,7 @@ def catmull_rom(points, closed=False):
 def tube(points, radius, material, name=None, closed=False):
     """Round rod along a smooth curve through the points (three's CatmullRomCurve3 + TubeGeometry)."""
     if len(points) == 2:
-        return rod(points[0], points[1], radius, material, name)
+        return rod(points[0], points[1], radius, _fitted(material), name)
     beziers = catmull_rom(points, closed)
     wire = bd.Wire([bd.Bezier(*(cad_pt(*p) for p in b)) for b in beziers])
     try:
@@ -451,7 +464,7 @@ def tube(points, radius, material, name=None, closed=False):
         s = _solid(bd.Solid.sweep(ring, path=wire, transition=bd.Transition.TRANSFORMED))
     except Exception:  # a bend tighter than the radius: straight pieces
         s = _faceted_tube(beziers, radius, closed)
-    return mesh(s, material, name)
+    return mesh(s, _fitted(material), name)
 
 
 def _faceted_tube(beziers, radius, closed, steps=6, sides=12):
@@ -490,14 +503,14 @@ def cylinder(radius, height, center, material, segments=24, radius_bottom=None, 
         s = bd.Solid.make_loft([bd.Wire.make_polygon([(r * math.cos(a), r * math.sin(a), z) for a in turns]) for r, z in ((r0, 0), (r1, h))], ruled=True)
     else:
         s = bd.Solid.make_cylinder(r0, h) if abs(r0 - r1) < 1e-6 else bd.Solid.make_cone(r0, r1, h)
-    return mesh(bd.Pos(0, 0, -h / 2) * bd.Rot(0, 0, -90) * s, material, name).moved(location(center))  # three starts a turn at +z
+    return mesh(bd.Pos(0, 0, -h / 2) * bd.Rot(0, 0, -90) * s, _fitted(material), name).moved(location(center))  # three starts a turn at +z
 
 
 def sphere(radius, center, material, scale=(1, 1, 1), name=None):
     s = bd.Solid.make_sphere(1000 * radius, bd.Plane((0, 0, 0), x_dir=(-1, 0, 0), z_dir=(0, 0, 1)), angle1=-90, angle2=90, angle3=360)  # a picture starts at -x, as in three.js
     if tuple(scale) != (1, 1, 1):
         s = bd.scale(s, by=(scale[0], scale[2], scale[1])).solid()
-    return mesh(s, material, name).moved(location(center))
+    return mesh(s, _fitted(material), name).moved(location(center))
 
 
 def pillow(size, material, name=None):

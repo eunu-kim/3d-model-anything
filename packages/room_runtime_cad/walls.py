@@ -152,6 +152,14 @@ def build_wall(w, m=None, ext=0.3):
     return group(f"wall-{w.name}", wall_parts(w, m, ext))
 
 
+_WINDOW_GLASS = []  # labels of arched window glass parts (castShadow = false upstream)
+
+
+def wall_shadows():
+    """Entries for scene-settings.json `shadows`: GLB cannot hold castShadow, so the viewer sets it by part label."""
+    return {label: [False, True] for label in sorted(set(_WINDOW_GLASS))}
+
+
 def _build_window(w, o, m):
     """Arched double-hung window with transom, set into the wall reveal"""
     r = (o.u1 - o.u0) / 2
@@ -181,6 +189,8 @@ def _build_window(w, o, m):
     head = [at(u, v, depth) for u, v in arc(cu, o.spring, r - bar / 2, math.pi, 0, 24)]
     parts.append(mesh(sweep([(-bar / 2, -0.022), (bar / 2, -0.022), (bar / 2, 0.022), (-bar / 2, 0.022)], head, w.n), m.trim, "arched-head"))
 
+    glass_label = f"window-{w.name}-{o.id}-glass"
+    _WINDOW_GLASS.append(glass_label)
     glass = outline([(o.u0, o.v0), *arc(cu, o.spring, r, math.pi, 0, 24), (o.u1, o.v0)])
-    parts.append(extrude(glass, 0.003, m.glass, "glass").moved(wall_location(w, out=depth - 0.0065)))
+    parts.append(extrude(glass, 0.003, m.glass, glass_label).moved(wall_location(w, out=depth - 0.0065)))
     return group(f"window-{o.id}", parts)

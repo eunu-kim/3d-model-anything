@@ -80,6 +80,7 @@ measure_text`, `create_linear_gradient create_radial_gradient` (`add_color_stop`
 | `wall_location(w, u=0, v=0, out=0)` | location of a thing on the wall: local x along the wall, y up, z into the room |
 | `wall_parts(w, m=None, ext=.3)` | list of parts: slab, panels, crown, baseboards, casings, arched windows |
 | `build_wall(w, m=None, ext=.3)` | the same as a compound `wall-<name>` |
+| `wall_shadows()` | merge this dict into scene-settings.json `shadows`; the viewer turns off `castShadow` on window glass |
 
 ## Texture origin and memory
 
