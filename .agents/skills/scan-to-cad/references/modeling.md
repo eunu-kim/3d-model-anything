@@ -106,9 +106,9 @@ A closed `sweep` of a profile around a rectangle makes a picture/mirror frame.
 - The scan's colors are darker than the real albedo because the capture lighting is baked in.
   Sample with `ortho.py sample`, then brighten about 1.3–1.4× and nudge toward the photo.
 - Fabrics, carpet and leather: CC0 normal + roughness maps with a *neutralized* grayscale color
-  map (`fetch_textures.py get … :neutral`; `textured(color, set, repeat)` for the sets in
-  `data/web-assets/textures/`), tinted by the material color. Wood/stone keep their
+  map (`fetch_textures.py get … :neutral`), tinted by the material color. Wood/stone keep their
   color maps. Patterns (plaid, stripes, paintings, rugs) are canvas textures drawn in code (`canvas_tex`).
+  The sets in `data/web-assets/textures/` are used with `textured(color, set, repeat)`.
 - UVs: `mesh()` projects in meters, so a `repeat` of 3 means 3 tiles per meter on
   every object regardless of size. `fit=True` on `pbr` covers each face once (label, screen, print).
 - Make a material once and share it. Two materials with one name are two finishes in the file,
