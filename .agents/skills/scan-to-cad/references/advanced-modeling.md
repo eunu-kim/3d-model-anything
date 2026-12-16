@@ -75,7 +75,7 @@ Performance traps found the hard way (M1 Max, 1400×900):
   equivalent appearance. If refraction is necessary for fidelity, retain it in the quality path
   and optimize its runtime cost rather than silently replacing it with visibly inferior glass.
 - Merge static meshes by material (`packages/room-runtime/batch.ts`, `room.optimize()`), also in play mode (without
-  `static:true`, so dynamic bodies stay separate). Viewer may merge bodies too (`static:true`).
+  `static:true`, so dynamic bodies stay separate). Viewer may merge bodies too (`static:true`). Every part carries a full copy of its textures through a build: put the solids of one material into one part (`Parts`, or `mesh(bd.Compound([solids]), material, name)`).
 - Clearcoat roughness < 0.05 under strong lights overflows half floats → black frames; anisotropy
   without tangents → NaNs. The viewer guards both globally (render.ts NaN-safe `opaque_fragment`).
 - Measure with fresh browser sessions (a reused session accumulates GPU memory and gets slower),

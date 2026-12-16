@@ -130,6 +130,8 @@ EDITS["references/advanced-modeling.md"] = [
     ("Budget ≈ 8–9 lights per room: the shadowed key lights + a few `userData.keep` item lights; drop\n  small \"glow\" point lights (emissive + bloom carry them). Tag `userData.keep` *before* `addLight`\n  (the budget decides at that call; a tag set afterwards silently drops the light). A/B the removed lights against photos —\n  they rarely matter. Keep `?alllights` for the full rig.",
      "Budget ≈ 8–9 lights per room: the shadowed key lights + a few `keep=True` item lights (`ctx.add_light`); drop\n  small \"glow\" point lights (emissive + bloom carry them). A/B the removed lights against photos —\n  they rarely matter."),
     ("(`transparent`, low opacity, `depthWrite:false`)", "(low `opacity`, no transmission)"),
+    ("- Merge static meshes by material (`packages/room-runtime/batch.ts`, `room.optimize()`), also in play mode (without\n  `static:true`, so dynamic bodies stay separate). Viewer may merge bodies too (`static:true`).",
+     "- Merge static meshes by material (`packages/room-runtime/batch.ts`, `room.optimize()`), also in play mode (without\n  `static:true`, so dynamic bodies stay separate). Viewer may merge bodies too (`static:true`). Every part carries a full copy of its textures through a build: put the solids of one material into one part (`Parts`, or `mesh(bd.Compound([solids]), material, name)`)."),
     ("anisotropy\n  without tangents → NaNs. Floor/guard both globally (render.ts NaN-safe `opaque_fragment`).",
      "anisotropy\n  without tangents → NaNs. The viewer guards both globally (render.ts NaN-safe `opaque_fragment`)."),
 ]

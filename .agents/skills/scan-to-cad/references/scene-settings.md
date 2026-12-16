@@ -25,14 +25,14 @@ The viewer room `cad-glb` reads one folder: `data/web-assets/cad-glb/` of the pr
 | `mirrors` [{`kind`: "plane" or "environment", ...}] | `environment.mirror`, `environment.mirrorAt` | below, modeling.md §7 |
 | `postprocessing.ao` {`radius`, `distanceExponent`, `thickness`, `scale`, `samples`, `intensity`, `halfRes`, `denoise`, `enabled`} | `render.ao` | omitted or no `intensity` uses the default (0.85); `enabled: false` turns AO off; modeling.md §7 |
 | `postprocessing.bloom` {`strength`, `radius`, `threshold`}, `postprocessing.bloomResolutionScale` | `bloom` | below, modeling.md §7 |
-| `shadows` {part label: [cast, receive]} | per-mesh shadow flags | below, modeling.md §7 |
+| `shadows` {part label: [cast, receive]} | per-mesh shadow flags | `wall_shadows()` gives the entries for arched window glass; below, modeling.md §7 |
 | `cameras` {`orbit`, `target`, `viewerFov`, `near`, `walk`, `walkLook`, `photos`} | `camera`, `photos` | below, modeling.md §8 |
 | `walls` [{`part`, `origin`, `u`, `n`, `length`}], `ceiling` [labels], `wallTop` | `walls`, `ceiling`, `wallTop` (cutaway) | modeling.md §8 |
 | `walk.floor` {`origin`, `du`, `dv`, `cols`, `rows`, `cells`} | `walkable()` | modeling.md §8 |
 | `physics` {part label: tag} | `userData.physics` | advanced-modeling.md |
 | `reference` {`offset` [x, y, z], `rotY`}, or `false` | the scan placement (`SCAN_OFFSET`, azimuth rotation); `false` = no reference on purpose | modeling.md §1 |
 | `models` [{`name`, `url`, `position`, `rotY`, `scale`, `shadows`}] | a loaded GLB model | a GLB made elsewhere, with its own textures. A CAD document cannot hold a mesh, so the viewer places it: put the file beside `room.glb`, `url` `/cad-glb/<file>`, meters, `rotY` radians about +Y. `shadows` false: it neither casts nor receives. Only for a file you were given; build everything else |
-| `additive` [material names] | `AdditiveBlending` | GLB cannot hold it: name the materials that only add light, such as the glow around neon |
+| `additive` [material names] | `AdditiveBlending` | GLB cannot hold it: `additive_names()` gives the entries for materials that only add light, such as the glow around neon |
 | `materialOverrides`, `objectOverrides` | | optional |
 
 `cameras.photos`: one entry per photo, in room JSON order, `{"url": "/cad-glb/photos/NNNN.jpg", "position", "forward", "up", "fovY", "aspect"}`, the fields copied from the room JSON (`PhotoPose`).
