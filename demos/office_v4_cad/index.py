@@ -56,6 +56,7 @@ def build_office():
         if one["type"] == "SpotLight" and one["position"][1] > 1.9:
             one["intensity"] = 12
             if "shadow" in one:
+                one["shadow"]["focus"] = 1
                 one["shadow"]["radius"] = 3
     settings["environment"]["intensity"] = .75
     settings["renderer"]["toneMappingExposure"] = 1.12

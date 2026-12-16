@@ -34,11 +34,11 @@ def base_lights():
     # low neutral fill: the room's own environment capture does the bounce light
     # (dim sky, warm floor-colored ground: ceilings and soffit undersides get the floor's bounce, photos 0, 91)
     lights = [light("HemisphereLight", "fill", "#9a9ea6", 0.8, (0, 1, 0), groundColor="#f0dcc0")]
-    shadow = {"mapSize": [1024, 1024], "near": 0.05, "far": 6, "bias": -0.0006, "normalBias": 0.015, "radius": 10, "blurSamples": 16, "intensity": 1}
+    shadow = {"mapSize": [1024, 1024], "focus": 0.72, "near": 0.05, "far": 6, "bias": -0.0006, "normalBias": 0.015, "radius": 10, "blurSamples": 16, "intensity": 1}
     for i in SHADOWED:
         x, z, role = POT_LIGHTS[i]
         # 4" LED wafer: a wide cone with full penumbra is close to its Lambertian (cos) beam
-        lights.append(light("SpotLight", f"pot-{role}", "#fff0de", 16, (x, pot_height(x, z) - 0.015, z), look=(x, 0, z), shadow=shadow,
+        lights.append(light("SpotLight", f"pot-{role}", "#fff0de", 16, (x, pot_height(x, z) - 0.015, z), look=(x, 0, z), shadow=dict(shadow),
                             distance=0, decay=2, angle=math.radians(84), penumbra=1))
     # daylight through the two east windows: soft area lights filling the window openings
     wall = WALLS[0]

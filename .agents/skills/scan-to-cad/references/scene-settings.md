@@ -23,7 +23,7 @@ The viewer room `cad-glb` reads one folder: `data/web-assets/cad-glb/` of the pr
 | `renderer` {`toneMapping`, `toneMappingExposure`, `outputColorSpace`, `background`, `shadowMap` {`enabled`, `type`, `autoUpdate`, `renderOnce`}} | `render.toneMapping`, `exposure`, `render.shadowType` | below, modeling.md §7 |
 | `environment` {`recipe`, `center`, `intensity`, `size`, `bounces`, `neutral`, `neutralSaturationAbove`} | `environment.center`, `environment.intensity`, `render.envSize`, `render.envBounces`, `render.envNeutral` | below, modeling.md §7 |
 | `mirrors` [{`kind`: "plane" or "environment", ...}] | `environment.mirror`, `environment.mirrorAt` | below, modeling.md §7 |
-| `postprocessing.ao` {`radius`, `distanceExponent`, `thickness`, `scale`, `samples`, `intensity`, `halfRes`, `denoise`} | `render.ao` | below, modeling.md §7 |
+| `postprocessing.ao` {`radius`, `distanceExponent`, `thickness`, `scale`, `samples`, `intensity`, `halfRes`, `denoise`, `enabled`} | `render.ao` | omitted or no `intensity` uses the default (0.85); `enabled: false` turns AO off; modeling.md §7 |
 | `postprocessing.bloom` {`strength`, `radius`, `threshold`}, `postprocessing.bloomResolutionScale` | `bloom` | below, modeling.md §7 |
 | `shadows` {part label: [cast, receive]} | per-mesh shadow flags | below, modeling.md §7 |
 | `cameras` {`orbit`, `target`, `viewerFov`, `near`, `walk`, `walkLook`, `photos`} | `camera`, `photos` | below, modeling.md §8 |
@@ -50,7 +50,7 @@ A light needs `type`, `name`, `color` ("#rrggbb"), `intensity` (>= 0), `castShad
 | RectAreaLight | `width`, `height` (meters) |
 | AmbientLight | none |
 
-When `castShadow` is true, a `shadow` object is required: `mapSize` [w, h], `bias`, `normalBias`, `radius`, `blurSamples`, `near`, `far`, `intensity`. A DirectionalLight may add `left`, `right`, `top`, `bottom` to `shadow`.
+When `castShadow` is true, a `shadow` object is required: `mapSize` [w, h], `bias`, `normalBias`, `radius`, `blurSamples`, `near`, `far`, `intensity`. A DirectionalLight may add `left`, `right`, `top`, `bottom` to `shadow`; a SpotLight may add `focus`.
 
 ## Mirrors
 

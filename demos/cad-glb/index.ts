@@ -44,6 +44,7 @@ function makeLight(l: Light): THREE.Light {
     const sh = (o as THREE.SpotLight).shadow;
     if (l.shadow?.mapSize) sh.mapSize.fromArray(l.shadow.mapSize);
     for (const k of ['bias', 'normalBias', 'radius', 'blurSamples', 'intensity'] as const) if (l.shadow?.[k] !== undefined) (sh as any)[k] = l.shadow[k];
+    if (l.type === 'SpotLight' && l.shadow?.focus !== undefined) sh.focus = l.shadow.focus;
     for (const k of ['near', 'far'] as const) if (l.shadow?.[k] !== undefined) sh.camera[k] = l.shadow[k];
     if (l.type === 'DirectionalLight') for (const k of ['left', 'right', 'top', 'bottom'] as const) if (l.shadow?.[k] !== undefined) (sh.camera as unknown as THREE.OrthographicCamera)[k] = l.shadow[k];
   }
@@ -121,7 +122,7 @@ export const cadGlb: RoomModule = {
       if (!m.isMesh) return;
       // sharp at a low angle (floors, rugs, table tops), as the runtime's own textures are
       for (const mat of Array.isArray(m.material) ? m.material : [m.material])
-        for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.anisotropy = 8;
+        for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.anisotropy = 16; // three lowers it to the maximum of the renderer
       // GLB cannot hold additive blending: settings.additive names the materials that add light (glows, neon)
       for (const mat of Array.isArray(m.material) ? m.material : [m.material])
         if (settings.additive?.includes(mat.name)) Object.assign(mat, { blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
@@ -225,8 +226,8 @@ export const cadGlb: RoomModule = {
     const pp = settings.postprocessing ?? {}, env = settings.environment ?? {}, ren = settings.renderer ?? {};
     const render: BuiltRoom['render'] = {
       toneMapping: TONE[ren.toneMapping], shadowType: SHADOW[ren.shadowMap?.type],
-      // no AO section (or enabled:false) = no AO, as VIEW builds it only when the file has the section
-      ao: pp.ao && pp.ao.enabled !== false ? { intensity: 0, ...pp.ao } : { intensity: 0 }, // AO is on only with intensity > 0
+      // no AO section (or no ao.intensity) uses DEFAULT_AO (intensity 0.85); enabled: false turns AO off
+      ao: pp.ao?.enabled === false ? { intensity: 0 } : pp.ao,
       envSize: env.size, envBounces: env.bounces, envNeutral: env.neutral,
     };
 
