@@ -8,7 +8,7 @@ import build123d as bd
 import numpy as np
 import threejs_materials  # noqa: F401  (must be loaded before the first material)
 
-from packages.room_runtime_cad.helpers import basis, box, cad_dir, cad_pt, cushion, cylinder, group, lathe, location, look_at, pillow, sphere, sweep, tube
+from packages.room_runtime_cad.helpers import arc, basis, box, cad_dir, cad_pt, catmull_rom, cushion, cylinder, group, lathe, location, look_at, pillow, sphere, sweep, tube
 from packages.room_runtime_cad.materials import image_tex, materials, mulberry32, pbr
 from packages.room_runtime_cad.walls import Opening, WallDef, build_wall, wall_point, wall_shadows
 
@@ -102,58 +102,309 @@ def _nodes_by_name(gltf):
     return {n["name"]: n for n in gltf.get("nodes", []) if "name" in n}
 
 
+def _world_mats(gltf):
+    def local(nd):
+        if "matrix" in nd:
+            return np.array(nd["matrix"], float).reshape(4, 4).T
+        M = np.eye(4)
+        t = nd.get("translation", [0, 0, 0])
+        x, y, z, w = nd.get("rotation", [0, 0, 0, 1])
+        s = nd.get("scale", [1, 1, 1])
+        R = np.array([
+            [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+        ])
+        M[:3, :3] = R * np.array(s)
+        M[:3, 3] = t
+        return M
+
+    out = []
+
+    def walk(i, M):
+        nd = gltf["nodes"][i]
+        W = M @ local(nd)
+        if "mesh" in nd:
+            out.append((nd.get("name"), nd["mesh"], W))
+        for ch in nd.get("children", []):
+            walk(ch, W)
+
+    for root in gltf["scenes"][gltf.get("scene", 0)]["nodes"]:
+        walk(root, np.eye(4))
+    return out
+
+
+def _sample_curve(points, steps=40):
+    if len(points) == 2:
+        a, b = np.array(points[0], float), np.array(points[1], float)
+        t = np.linspace(0, 1, steps)[:, None]
+        return (1 - t) * a + t * b
+    pts = []
+    for a, b, c, d in catmull_rom(points):
+        for t in np.linspace(0, 1, steps):
+            pts.append((1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d)
+    return np.array(pts, float)
+
+
+def _uv_rates(P, T, idx, kind, center=(0, 0, 0), cl=None):
+    """Area-weighted median |du|,|dv| per metre along and around on side triangles."""
+    tri = idx.reshape(-1, 3)
+    p0, p1, p2 = P[tri[:, 0]], P[tri[:, 1]], P[tri[:, 2]]
+    E1, E2 = p1 - p0, p2 - p0
+    n = np.cross(E1, E2)
+    area = np.linalg.norm(n, axis=1) / 2
+    ok = area > 1e-12
+    n = n / np.maximum(np.linalg.norm(n, axis=1), 1e-30)[:, None]
+    c = (p0 + p1 + p2) / 3
+    dT1, dT2 = T[tri[:, 1]] - T[tri[:, 0]], T[tri[:, 2]] - T[tri[:, 0]]
+    if kind == "tube":
+        j = np.argmin(((c[:, None, :] - cl[None, :, :]) ** 2).sum(-1), axis=1)
+        t = cl[np.minimum(j + 1, len(cl) - 1)] - cl[np.maximum(j - 1, 0)]
+        along = t / np.maximum(np.linalg.norm(t, axis=1), 1e-30)[:, None]
+        around = np.cross(n, along)
+        around /= np.maximum(np.linalg.norm(around, axis=1), 1e-30)[:, None]
+        cap = np.abs((n * along).sum(axis=1)) > 0.9
+    else:
+        r = c - np.array(center, float)
+        r[:, 1] = 0
+        around = np.cross([0, 1, 0], r)
+        around /= np.maximum(np.linalg.norm(around, axis=1), 1e-30)[:, None]
+        along = np.cross(n, around)
+        cap = np.abs(n[:, 1]) > 0.98 if kind != "sphere" else np.zeros(len(c), bool)
+
+    def rate(d):
+        out = np.zeros((len(d), 2))
+        for i in np.nonzero(ok)[0]:
+            ab = np.linalg.lstsq(np.stack([E1[i], E2[i]], 1), d[i], rcond=None)[0]
+            out[i] = np.abs(ab[0] * dT1[i] + ab[1] * dT2[i])
+        return out
+
+    ra, rr = rate(along), rate(around)
+    m = ~cap & ok
+    w = area[m]
+
+    def wmed(x):
+        o = np.argsort(x)
+        cw = np.cumsum(w[o])
+        return float(x[o][np.searchsorted(cw, 0.5 * cw[-1])])
+
+    return wmed(ra[m, 0]), wmed(ra[m, 1]), wmed(rr[m, 0]), wmed(rr[m, 1])
+
+
+def _glb_uv_rates(shape, kind, cl=None):
+    gltf, blob = _export_glb(shape, "uv")
+    Ps, Ts, Is, off = [], [], [], 0
+    prims = 0
+    for _, mi, W in _world_mats(gltf):
+        for pr in gltf["meshes"][mi]["primitives"]:
+            prims += 1
+            P = _accessor(gltf, blob, pr["attributes"]["POSITION"]).astype(float)
+            P = (np.c_[P, np.ones(len(P))] @ W.T)[:, :3]
+            tx = gltf["materials"][pr["material"]].get("pbrMetallicRoughness", {}).get("baseColorTexture", {}).get("extensions", {}).get("KHR_texture_transform", {})
+            T = _accessor(gltf, blob, pr["attributes"]["TEXCOORD_0"]).astype(float) * np.array(tx.get("scale", [1.0, 1.0]))
+            rot = tx.get("rotation", 0.0)
+            if rot:
+                c, s = math.cos(rot), math.sin(rot)
+                T = T @ np.array([[c, -s], [s, c]])
+            Ps.append(P)
+            Ts.append(T)
+            Is.append(_accessor(gltf, blob, pr["indices"]).astype(int) + off)
+            off += len(P)
+    P, T, I = np.vstack(Ps), np.vstack(Ts), np.concatenate(Is)
+    if (P.max(0) - P.min(0)).max() > 50:
+        P = P / 1000
+    center = ((P.max(0)[0] + P.min(0)[0]) / 2, 0.0, (P.max(0)[2] + P.min(0)[2]) / 2)
+    if kind == "tube":
+        alt = np.array([[x, -z, y] for x, y, z in cl])
+        dist = lambda L: np.mean(np.min(((P[::max(1, len(P) // 200), None] - L[None]) ** 2).sum(-1), 1))
+        cl = cl if dist(cl) <= dist(alt) else alt
+    return _uv_rates(P, T, I, kind, center=center, cl=cl), prims, gltf, blob
+
+
+def _three_lathe_rates(points, repeat, segments=32, sub=16):
+    """Exact Three.js LatheGeometry(points, segments) formula: u = turn, v = j / (n - 1)."""
+    ru, rv = repeat
+    n = len(points)
+    prof = []
+    for j in range(n - 1):
+        (r0, y0), (r1, y1) = points[j], points[j + 1]
+        for s in range(sub if j < n - 2 else sub + 1):
+            t = s / sub
+            prof.append((r0 + (r1 - r0) * t, y0 + (y1 - y0) * t, (j + t) / (n - 1)))
+    m = len(prof)
+    P, T, idx = [], [], []
+    for i in range(segments + 1):
+        u = i / segments
+        phi = u * 2 * math.pi
+        for r, y, v in prof:
+            P.append((r * math.sin(phi), y, r * math.cos(phi)))
+            T.append((u * ru, v * rv))
+    for i in range(segments):
+        for j in range(m - 1):
+            a, b = i * m + j, (i + 1) * m + j
+            idx.extend((a, b, a + 1, b, b + 1, a + 1))
+    return _uv_rates(np.array(P, float), np.array(T, float), np.array(idx, int), "lathe")
+
+
+def _three_sphere_rates(radius, scale, repeat, ws=24, hs=16):
+    """Exact Three.js SphereGeometry(radius, ws, hs).scale(*scale) formula."""
+    ru, rv = repeat
+    P, T, idx = [], [], []
+    for j in range(hs + 1):
+        v = 1 - j / hs
+        th = j / hs * math.pi
+        for i in range(ws + 1):
+            u = i / ws
+            ph = u * 2 * math.pi
+            P.append((-radius * math.cos(ph) * math.sin(th) * scale[0], radius * math.cos(th) * scale[1], radius * math.sin(ph) * math.sin(th) * scale[2]))
+            T.append((u * ru, v * rv))
+    row = ws + 1
+    for j in range(hs):
+        for i in range(ws):
+            a, b = j * row + i, (j + 1) * row + i
+            idx.extend((a, b, a + 1, b, b + 1, a + 1))
+    return _uv_rates(np.array(P, float), np.array(T, float), np.array(idx, int), "sphere")
+
+
 def test_round_parts_uv():
-    """Round parts (lathe, tube, cylinder + caps, sphere) use 0..1 UVs times repeat; box, cushion fillets and pillow keep metric/_metric."""
-    tex = image_tex(np.full((16, 16, 3), 128, dtype=np.uint8), repeat=(2, 3), jpeg=False)
+    """Round parts match Three.js repeats per metre along and around (within 10 %) and along axis; box/cushion/pillow keep metric."""
+    import packages.room_runtime_cad.helpers as H
+
+    ru, rv = 2.0, 3.0
+    tex = image_tex(np.full((16, 16, 3), 128, dtype=np.uint8), repeat=(ru, rv), jpeg=False)
     mat = pbr("stripe", map=tex, fit=False)
-    asm = group("round-test", [
-        cylinder(0.2, 0.5, (0, 0, 0), mat, name="cyl"),
-        sphere(0.2, (1, 0, 0), mat, scale=(1, 1.5, 0.8), name="sph"),
-        lathe([(0.1, 0), (0.2, 0.2), (0.15, 0.4)], mat, name="lat"),
-        lathe([(0.1, 0), (0.15, 0.2), (0.14, 0.4)], mat, name="lat-soft"),
-        tube([(2, 0, 0), (2.5, 0.2, 0), (3, 0, 0)], 0.05, mat, name="tub"),
-        tube([(3.5, 0, 0), (3.5, 0.5, 0)], 0.05, mat, name="tub2"),
-        box((0.5, 0.5, 0.5), (4.5, 0, 0), mat, name="bx"),
-        cushion((0.4, 0.4, 0.4), (5.5, 0, 0), 0.05, mat, name="cush"),
+    mat_fit = pbr("stripe-fit", map=tex, fit=True)
+
+    bad = []
+
+    def check(label, rates, want_axis, want_along, want_around):
+        au, av, rru, rrv = rates
+        along_rate, other_along = (au, av) if want_axis == "u" else (av, au)
+        around_rate, other_around = (rrv, rru) if want_axis == "u" else (rru, rrv)
+        if not (along_rate > other_along * 2):
+            bad.append(f"{label}: expected along={want_axis}, got au={au:.2f} av={av:.2f}")
+            return
+        if not (around_rate > other_around * 2):
+            bad.append(f"{label}: expected around={'v' if want_axis == 'u' else 'u'}, got ru={rru:.2f} rv={rrv:.2f}")
+            return
+        err_a = abs(along_rate - want_along) / want_along
+        err_r = abs(around_rate - want_around) / want_around
+        if err_a > 0.10:
+            bad.append(f"{label}: along={want_axis} {along_rate:.2f} vs three {want_along:.2f} ({err_a:.1%} off)")
+        if err_r > 0.10:
+            bad.append(f"{label}: around {around_rate:.2f} vs three {want_around:.2f} ({err_r:.1%} off)")
+
+    # 1. Lathe: 2, 3, 8 points; with wall (2 and 3 pts); closed rings (square and curved); fit=True
+    vase8 = [(0.05, 0), (0.12, 0.05), (0.15, 0.15), (0.13, 0.25), (0.08, 0.32), (0.06, 0.38), (0.07, 0.42), (0.075, 0.45)]
+    lathe_cases = [
+        ("lathe-2", [(0.15, 0), (0.12, 0.3)], None, mat, 1),
+        ("lathe-3-sharp", [(0.1, 0), (0.2, 0.2), (0.15, 0.4)], None, mat, 2),
+        ("lathe-3-soft", [(0.1, 0), (0.15, 0.2), (0.14, 0.4)], None, mat, 2),
+        ("lathe-8", vase8, None, mat, 2),
+        ("lathe-8-fit", vase8, None, mat_fit, 2),
+        ("lathe-wall-2", [(0.2, 0), (0.12, 0.25)], 0.005, mat, 1),
+        ("lathe-wall-3", [(0.2, 0), (0.18, 0.15), (0.12, 0.3)], 0.005, mat, 2),
+        ("lathe-ring-box", [(0.1, 0), (0.2, 0), (0.2, 0.2), (0.1, 0.2), (0.1, 0)], None, mat, 1),
+        ("lathe-ring-arc", arc(0.2, 0.2, 0.05, 0, 2 * math.pi, steps=12), None, mat, 2),
+    ]
+    for label, pts, wall, m, want_prims in lathe_cases:
+        _, want_a, want_r, _ = _three_lathe_rates(pts, (ru, rv))
+        got, prims, _, _ = _glb_uv_rates(lathe(pts, m, label, wall=wall), "lathe")
+        check(label, got, "v", want_a, want_r)
+        if prims != want_prims:
+            bad.append(f"{label}: expected {want_prims} primitive(s), got {prims}")
+
+    # 2. Tube: 2, 3, 5, 8 points, faceted fallback, fit=True
+    pts3 = [(0, 0, 0), (0.5, 0.2, 0), (1, 0, 0)]
+    pts5 = [(0, 0, 0), (0.3, 0.2, 0.1), (0.6, 0.1, 0.3), (0.9, 0.3, 0.2), (1.2, 0, 0)]
+    pts8 = [(0, 0, 0), (0.2, 0.1, 0), (0.4, 0, 0.1), (0.6, 0.15, 0.1), (0.8, 0, 0), (1, 0.1, -0.1), (1.2, 0, 0), (1.4, 0.1, 0)]
+    tube_cases = [
+        ("tube-2", [(0, 0, 0), (0, 0.5, 0)], 0.05, mat, False, 1),
+        ("tube-3", pts3, 0.03, mat, False, 2),
+        ("tube-3-fit", pts3, 0.03, mat_fit, False, 2),
+        ("tube-5", pts5, 0.02, mat, False, None),
+        ("tube-8", pts8, 0.015, mat, False, None),
+        ("tube-faceted", pts5, 0.02, mat, True, None),
+    ]
+    for label, pts, radius, m, force_faceted, want_prims in tube_cases:
+        cl = _sample_curve(pts, steps=80)
+        length = float(np.linalg.norm(np.diff(cl, axis=0), axis=1).sum())
+        want_a = ru / length
+        want_r = rv / (2 * math.pi * radius)
+        sw = H.bd.Solid.sweep
+        if force_faceted:
+            H.bd.Solid.sweep = lambda *a, **k: (_ for _ in ()).throw(ValueError("forced"))
+        try:
+            s = tube(pts, radius, m, label)
+        finally:
+            H.bd.Solid.sweep = sw
+        got, prims, _, _ = _glb_uv_rates(s, "tube", cl=cl)
+        check(label, got, "u", want_a, want_r)
+        if want_prims is not None and prims != want_prims:
+            bad.append(f"{label}: expected {want_prims} primitive(s), got {prims}")
+        if force_faceted and prims > 25:
+            bad.append(f"{label}: expected ring quads to share variants (<=25 prims), got {prims}")
+
+    # 3. Cylinder: 6, 8, 24 segments, fit=True; caps stay 0..1
+    for label, seg, m, want_prims in (
+        ("cyl-6", 6, mat, 2),
+        ("cyl-8", 8, mat, 2),
+        ("cyl-8-fit", 8, mat_fit, 2),
+        ("cyl-24", 24, mat, 1),
+        ("cyl-24-fit", 24, mat_fit, 1),
+    ):
+        r, h = 0.2, 0.5
+        want_a = rv / h
+        want_r = ru / (seg * 2 * r * math.sin(math.pi / seg))
+        got, prims, gltf, blob = _glb_uv_rates(cylinder(r, h, (0, 0, 0), m, segments=seg, name=label), "cylinder")
+        check(label, got, "v", want_a, want_r)
+        if prims != want_prims:
+            bad.append(f"{label}: expected {want_prims} primitive(s), got {prims}")
+        # caps stay 0..1 with full repeat [ru, rv]
+        cap_checked = 0
+        for _, mi, _ in _world_mats(gltf):
+            for pr in gltf["meshes"][mi]["primitives"]:
+                nor = _accessor(gltf, blob, pr["attributes"]["NORMAL"])
+                uv = _accessor(gltf, blob, pr["attributes"]["TEXCOORD_0"])
+                tris = _accessor(gltf, blob, pr["indices"]).reshape(-1, 3)
+                nz = nor[tris][:, :, 2].mean(axis=1)
+                for mask in (nz > 0.9, nz < -0.9):
+                    if mask.any():
+                        verts = np.unique(tris[mask])
+                        near(uv[verts].min(axis=0), (0.0, 0.0), 1e-4)
+                        near(uv[verts].max(axis=0), (1.0, 1.0), 1e-4)
+                        if _prim_scale(gltf, pr) != [ru, rv]:
+                            bad.append(f"{label} cap scale: {_prim_scale(gltf, pr)}")
+                        cap_checked += 1
+        if cap_checked != 2:
+            bad.append(f"{label}: expected 2 caps, found {cap_checked}")
+
+    # 4. Sphere: plain and scaled
+    for label, sc in (("sphere", (1, 1, 1)), ("sphere-scaled", (1, 1.5, 0.8))):
+        _, want_a, want_r, _ = _three_sphere_rates(0.2, sc, (ru, rv))
+        got, prims, _, _ = _glb_uv_rates(sphere(0.2, (0, 0, 0), mat, scale=sc, name=label), "sphere")
+        check(label, got, "v", want_a, want_r)
+        if prims != 1:
+            bad.append(f"{label}: expected 1 primitive, got {prims}")
+
+    assert not bad, "\n".join(bad)
+
+    # 5. Shared material was not mutated: box keeps metric UVs, cushion & pillow keep _metric variants
+    assert not mat.pbr.normalize_uvs
+    asm = group("metric-test", [
+        box((0.5, 0.5, 0.5), (0, 0, 0), mat, name="bx"),
+        cushion((0.4, 0.4, 0.4), (1, 0, 0), 0.05, mat, name="cush"),
         pillow((0.4, 0.4, 0.15), mat, name="pil"),
     ])
-    gltf, blob = _export_glb(asm, "round-test")
+    gltf, blob = _export_glb(asm, "metric-test")
     nodes = _nodes_by_name(gltf)
-
-    for name in ("cyl", "sph", "lat", "lat-soft", "tub", "tub2"):
-        prims = gltf["meshes"][nodes[name]["mesh"]]["primitives"]
-        assert len(prims) == 1, f"{name}: expected 1 primitive (no _metric face variants), got {len(prims)}"
-        scale = _prim_scale(gltf, prims[0])
-        assert scale == [2, 3], f"{name}: expected KHR_texture_transform scale [2, 3], got {scale}"
-        uv = _accessor(gltf, blob, prims[0]["attributes"]["TEXCOORD_0"])
-        idx = _accessor(gltf, blob, prims[0]["indices"])
-        u = uv[idx]
-        near(u.min(axis=0), (0.0, 0.0), 1e-4)
-        near(u.max(axis=0), (1.0, 1.0), 1e-4)
-
-    # cylinder: verify side, top cap, and bottom cap each span 0..1 separately
-    cyl_prim = gltf["meshes"][nodes["cyl"]["mesh"]]["primitives"][0]
-    pos = _accessor(gltf, blob, cyl_prim["attributes"]["POSITION"])
-    nor = _accessor(gltf, blob, cyl_prim["attributes"]["NORMAL"])
-    uv = _accessor(gltf, blob, cyl_prim["attributes"]["TEXCOORD_0"])
-    tris = _accessor(gltf, blob, cyl_prim["indices"]).reshape(-1, 3)
-    nz = nor[tris][:, :, 2].mean(axis=1)
-    for region, mask in (("side", np.abs(nz) < 0.5), ("top_cap", nz > 0.9), ("bot_cap", nz < -0.9)):
-        verts = np.unique(tris[mask])
-        assert len(verts) > 0, f"cyl {region} has no triangles"
-        near(uv[verts].min(axis=0), (0.0, 0.0), 1e-4)
-        near(uv[verts].max(axis=0), (1.0, 1.0), 1e-4)
-    near(((pos[:, 2].max() - pos[:, 2].min()) / 1000,), (0.5,), 1e-3)
-
-    # shared material was not mutated: box keeps metric UVs (0.5 m span), cushion & pillow keep _metric variants
-    assert not mat.pbr.normalize_uvs
     bx_prim = gltf["meshes"][nodes["bx"]["mesh"]]["primitives"][0]
     bx_uv = _accessor(gltf, blob, bx_prim["attributes"]["TEXCOORD_0"])
     near(bx_uv.max(axis=0) - bx_uv.min(axis=0), (0.5, 0.5), 1e-4)
-    assert _prim_scale(gltf, bx_prim) == [2, 3]
+    assert _prim_scale(gltf, bx_prim) == [ru, rv]
     for name in ("cush", "pil"):
         scales = [_prim_scale(gltf, p) for p in gltf["meshes"][nodes[name]["mesh"]]["primitives"]]
-        assert any(s != [2, 3] for s in scales), f"{name}: expected _metric variant scale != [2, 3], got {scales}"
+        assert any(s != [ru, rv] for s in scales), f"{name}: expected _metric variant scale != [2, 3], got {scales}"
 
 
 def test_kilim_uv():

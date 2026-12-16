@@ -1,0 +1,85 @@
+repeats per metre (median [p10..p90]); along=<axis that changes along the body>; cross = off-axis leak along/around
+lathe-sharp3 side
+  three : along=v 7.27 [6.71..7.28] around=u 1.59 [1.59..3.19] cross:0.03/0.06
+  before: along=v 3 [2.97..3.03] around=u 2 [1.64..2.42] cross:0/0 prims=3 faceted=false
+  after : along=v 7.21 [6.64..7.33] around=u 1.89 [1.63..2.55] cross:0/0 prims=2 faceted=false
+lathe-sharp3 cap
+  three : -
+  before: along=v 2.3 [0..2.95] around=v 1.93 [0..1.97] cross:1.29/1.93 prims=3 faceted=false
+  after : along=v 8.48 [0..11.02] around=v 7.66 [0..7.34] cross:5.11/7.66 prims=2 faceted=false
+lathe-soft3 side
+  three : along=v 7.49 [7.27..7.49] around=u 2.13 [2.12..3.19] cross:0.01/0.01
+  before: along=v 2.99 [2.97..3.04] around=u 2.02 [1.79..2.25] cross:0/0 prims=3 faceted=false
+  after : along=v 7.45 [7.19..7.5] around=u 2.23 [2.11..2.76] cross:0/0 prims=2 faceted=false
+lathe-soft3 cap
+  three : -
+  before: along=v 2.39 [0.46..2.99] around=v 1.82 [0.3..1.99] cross:1.21/1.82 prims=3 faceted=false
+  after : along=v 8.54 [1.64..14] around=v 8.18 [1.09..9.34] cross:5.46/8.18 prims=2 faceted=false
+lathe-vase8 side
+  three : along=v 4.2 [4.1..6.78] around=u 2.45 [2.12..4.55] cross:0.05/0.04
+  before: along=v 3.04 [2.96..3.4] around=u 1.99 [1.73..2.3] cross:0.02/0.02 prims=8 faceted=false
+  after : along=v 4.56 [4.03..6.83] around=u 2.45 [2.13..4.7] cross:0.03/0.03 prims=2 faceted=false
+lathe-vase8 cap
+  three : -
+  before: along=v 2.1 [0.96..2.85] around=v 2.15 [0.64..1.9] cross:1.43/2.15 prims=8 faceted=false
+  after : along=v 16.43 [6.4..25.14] around=v 17.92 [4.27..16.64] cross:11.97/17.92 prims=2 faceted=false
+lathe-shade-wall side
+  three : along=v 11.43 [11.42..11.43] around=u 1.59 [1.59..2.66] cross:0.04/0.08
+  before: along=v 3 [2.98..3.02] around=u 1.93 [1.67..2.5] cross:0/0 prims=2 faceted=false
+  after : along=v 11.43 [11.35..11.51] around=u 1.93 [1.67..2.5] cross:0/0 prims=1 faceted=false
+tube3 side
+  three : along=u 1.84 [1.77..1.91] around=v 16.33 [16.33..16.34] cross:0.03/0.01
+  before: along=v 2.88 [2.81..3.15] around=u 2.01 [2..2.02] cross:0/0.01 prims=2 faceted=false
+  after : along=u 1.8 [1.76..1.97] around=v 15.98 [15.9..16.1] cross:0.03/0 prims=2 faceted=false
+tube5 side
+  three : along=u 1.23 [1.16..1.3] around=v 24.5 [24.5..24.64] cross:0.21/0.02
+  before: along=v 7.28 [2.85..8.61] around=u 100.61 [2.01..101.81] cross:0.24/0.02 prims=2 faceted=false
+  after : along=u 1.18 [1.1..1.42] around=v 24.12 [23.88..24.37] cross:0.1/0.01 prims=5 faceted=false
+tube8 side
+  three : along=u 1.15 [1.07..1.27] around=v 32.69 [32.64..33.35] cross:0.49/0.04
+  before: along=v 11.74 [10.14..14.25] around=u 135.17 [133.14..136.91] cross:0.81/0.08 prims=1 faceted=false
+  after : along=u 1.1 [1.01..1.34] around=v 32.27 [31.79..32.68] cross:0.2/0.01 prims=6 faceted=false
+tube-faceted side
+  three : along=u 1.23 [1.16..1.3] around=v 24.5 [24.5..24.64] cross:0.21/0.02
+  before: along=v 44.8 [34.2..52.52] around=u 2000.57 [1999.46..2018.33] cross:21.13/0.96 prims=1 faceted=true
+  after : along=u 1.23 [1.16..1.31] around=v 24.15 [24.14..24.37] cross:0.26/0.03 prims=20 faceted=true
+cyl24 side
+  three : along=v 5.99 [5.99..5.99] around=u 1.59 [1.59..1.59] cross:0/0
+  before: along=v 3 [3..3] around=u 1.99 [1.99..1.99] cross:0/0 prims=2 faceted=false
+  after : along=v 6 [6..6] around=u 1.59 [1.59..1.59] cross:0/0 prims=1 faceted=false
+cyl24 cap
+  three : along=v 4.57 [0.98..7.44] around=v 4.57 [0.65..4.96] cross:3.04/4.57
+  before: along=u 1.82 [0.23..1.99] around=v 2.73 [0.35..2.98] cross:1.24/0.82 prims=2 faceted=false
+  after : along=u 4.56 [0.59..4.98] around=v 6.84 [0.88..7.46] cross:3.1/2.06 prims=1 faceted=false
+cyl8 side
+  three : along=v 5.94 [5.94..5.94] around=u 1.62 [1.62..1.62] cross:0/0
+  before: along=v 2.97 [2.97..2.97] around=u 1.98 [1.98..1.98] cross:0/0 prims=1 faceted=false
+  after : along=v 5.94 [5.94..5.94] around=u 1.62 [1.62..1.62] cross:0/0 prims=2 faceted=false
+cyl8 cap
+  three : along=v 2.87 [2.87..6.93] around=v 2.87 [1.91..4.62] cross:1.91/2.87
+  before: along=v 2.12 [1.73..2.45] around=v 2.12 [1.15..1.63] cross:1.41/2.12 prims=1 faceted=false
+  after : along=v 5.3 [4.33..6.12] around=v 5.3 [2.89..4.08] cross:3.54/5.3 prims=2 faceted=false
+cone24 side
+  three : along=v 5.88 [5.87..5.88] around=u 1.6 [1.6..3.19] cross:0.03/0.03
+  before: along=v 3 [2.99..3.01] around=u 1.91 [1.51..2.6] cross:0/0 prims=2 faceted=false
+  after : along=v 5.88 [5.86..5.91] around=u 2.01 [1.59..2.73] cross:0/0 prims=1 faceted=false
+cone24 cap
+  three : along=v 5.95 [0.98..9.13] around=v 5.95 [0.65..6.09] cross:3.97/5.95
+  before: along=u 1.82 [0.23..1.99] around=v 2.73 [0.35..2.98] cross:1.24/0.82 prims=2 faceted=false
+  after : along=u 4.56 [0.59..7.31] around=v 6.84 [0.88..10.95] cross:4.35/2.9 prims=1 faceted=false
+sphere side
+  three : along=v 4.79 [4.78..4.81] around=u 1.92 [1.63..4.18] cross:0.08/0.11
+  before: along=v 3.03 [3..3.05] around=u 2.24 [2..5] cross:0/0 prims=1 faceted=false
+  after : along=v 4.78 [4.74..4.82] around=u 1.79 [1.6..4] cross:0/0 prims=1 faceted=false
+sphere-scaled side
+  three : along=v 3.39 [3.15..4.36] around=u 2.01 [1.64..3.49] cross:0.05/0.11
+  before: along=v 2.86 [2.75..3.59] around=u 2.19 [1.75..3.9] cross:0.03/0.1 prims=1 faceted=false
+  after : along=v 3.37 [3.24..4.24] around=u 2 [1.59..3.55] cross:0.02/0.12 prims=1 faceted=false
+cyl24-fit side
+  three : along=v 5.99 [5.99..5.99] around=u 1.59 [1.59..1.59] cross:0/0
+  before: along=v 6 [6..6] around=u 1.59 [1.59..1.59] cross:0/0 prims=1 faceted=false
+  after : along=v 6 [6..6] around=u 1.59 [1.59..1.59] cross:0/0 prims=1 faceted=false
+cyl24-fit cap
+  three : along=v 4.57 [0.98..7.44] around=v 4.57 [0.65..4.96] cross:3.04/4.57
+  before: along=u 4.56 [0.59..4.98] around=v 6.84 [0.88..7.46] cross:3.1/2.06 prims=1 faceted=false
+  after : along=u 4.56 [0.59..4.98] around=v 6.84 [0.88..7.46] cross:3.1/2.06 prims=1 faceted=false

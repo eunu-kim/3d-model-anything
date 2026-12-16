@@ -88,3 +88,4 @@ measure_text`, `create_linear_gradient create_radial_gradient` (`add_color_stop`
   centre. To start a picture at a corner, use `extrude(outline(points), ...)` with the corner at (0, 0) and then `place`.
 - Every part and every painted face carries a full copy of its textures through a build (about 1 MB each). Put the solids of one material into one
   part: `mesh(bd.Compound([solids]), material, name)`, or `Parts`.
+- On multi-face round parts (lathes, tubes, cylinders with 8 segments or fewer), repeats match Three.js per face, but the GLB has no offset for a face, so the picture starts again at each face.

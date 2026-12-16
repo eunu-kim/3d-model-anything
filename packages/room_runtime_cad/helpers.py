@@ -105,17 +105,50 @@ def _metric(shape, material):
         paint(shape, faces, _variants[key][0])
 
 
-def _fitted(material):
+def _sig3(x):
+    return float(f"{x:.3g}")
+
+
+def _fitted(material, repeat=None, rotation=0):
     """Variant of material with normalize_uvs=True (0..1 per face, times repeat) for round shapes whose upstream geometry has 0..1 UVs."""
-    if material is None or not material.pbr.texture_repeat or material.pbr.normalize_uvs:
+    if material is None or not material.pbr.texture_repeat:
         return material
-    key = (id(material), "fit")
+    p = material.pbr
+    rep = tuple(_sig3(v) for v in repeat) if repeat is not None else tuple(p.texture_repeat)
+    base_rot = (p.texture_rotation or 0) % 360
+    rot = (base_rot + rotation) % 360
+    same_rep = rep == tuple(p.texture_repeat)
+    same_rot = rot == base_rot
+    if p.normalize_uvs and same_rep and same_rot:
+        return material
+    key = (id(material), "fit", None if same_rep else rep, 0 if same_rot else rot)
     if key not in _variants:
         from bd_materials import FinishedMaterial
-        q = material.pbr.override()
+        q = p.override()
         q.normalize_uvs = True
+        if not same_rep:
+            q.texture_repeat = rep
+        if not same_rot:
+            q.texture_rotation = rot
+        if not same_rep or not same_rot:
+            q.name = q.id = f"{p.name}-{rep[0]:g}x{rep[1]:g}" + (f"r{rot:g}" if not same_rot else "")
         _variants[key] = (FinishedMaterial(material.material, pbr=q), material)  # keeps the key's object alive
     return _variants[key][0]
+
+
+def _paint_fitted(shape, material, groups, rotation=0):
+    if material is None or not material.pbr.texture_repeat or not groups:
+        return
+    if len(groups) == 1:
+        rep, faces = next(iter(groups.items()))
+        if len(faces) == len(list(shape.faces())):
+            shape.material = _fitted(material, rep, rotation)
+            return
+    from cad.build123d import paint
+    for rep, faces in groups.items():
+        v = _fitted(material, rep, rotation)
+        if v is not shape.material:
+            paint(shape, faces, v)
 
 
 def mesh(shape, material, name=None, metric=True):
@@ -210,8 +243,8 @@ def arc(cx, cy, r, a0, a1, steps=6):
     return [(cx + math.cos(a0 + (a1 - a0) * i / steps) * r, cy + math.sin(a0 + (a1 - a0) * i / steps) * r) for i in range(steps + 1)]
 
 
-def _edges(points, closed=False, soft=SOFT):
-    """Edges through points (millimetres, 2D or 3D). Points of a circle become one arc, soft corners a smooth curve through the point."""
+def _edge_spans(points, closed=False, soft=SOFT):
+    """Edges through points (millimetres, 2D or 3D) with the number of point intervals each edge covers."""
     P, hard = [], []
     for p in points:
         p = np.array([*p, 0.0][:3], float)
@@ -265,17 +298,22 @@ def _edges(points, closed=False, soft=SOFT):
     while i < n - 1:
         if i in arcs:
             j = arcs[i]
-            out.append(bd.ThreePointArc(v(P[i]), v(P[(i + j) // 2]), v(P[j])))
+            out.append((bd.ThreePointArc(v(P[i]), v(P[(i + j) // 2]), v(P[j])), j - i))
             i = j
             continue
         a, b = tangent(i), tangent(i + 1)
         if a or b:
             (ta, ha), (tb, hb) = a or (D[i], L[i] / 3), b or (D[i], L[i] / 3)
-            out.append(bd.Bezier(v(P[i]), v(P[i] + ta * ha), v(P[i + 1] - tb * hb), v(P[i + 1])))
+            out.append((bd.Bezier(v(P[i]), v(P[i] + ta * ha), v(P[i + 1] - tb * hb), v(P[i + 1])), 1))
         else:
-            out.append(bd.Line(v(P[i]), v(P[i + 1])))
+            out.append((bd.Line(v(P[i]), v(P[i + 1])), 1))
         i += 1
     return out
+
+
+def _edges(points, closed=False, soft=SOFT):
+    """Edges through points (millimetres, 2D or 3D). Points of a circle become one arc, soft corners a smooth curve through the point."""
+    return [e for e, _ in _edge_spans(points, closed=closed, soft=soft)]
 
 
 def outline(points, holes=(), soft=0.0):
@@ -396,14 +434,18 @@ def lathe(points, material, name=None, wall=None, angle=2 * math.pi):
     wall: thickness (metres) of a thin open body such as a lamp shade; it is added on the axis side.
     """
     pts = [(1000 * p[0], 1000 * p[1]) for p in points]
-    (r0, y0), (r1, y1) = pts[0], pts[-1]
+    (r0, y0), (r1, y1), n = pts[0], pts[-1], len(points)
     if wall:
         inner = _offset(pts, 1000 * wall)[::-1]
-        edges = [*_edges(pts), bd.Line(pts[-1], inner[0]), *_edges(inner), bd.Line(inner[-1], pts[0])]
+        outer_spans, inner_spans = _edge_spans(pts), _edge_spans(inner)
+        profile_spans = [*outer_spans, *inner_spans]
+        edges = [*[e for e, _ in outer_spans], bd.Line(pts[-1], inner[0]), *[e for e, _ in inner_spans], bd.Line(inner[-1], pts[0])]
     elif math.dist(pts[0], pts[-1]) < 1e-4:
-        edges = _edges(pts, closed=True)
+        profile_spans = _edge_spans(pts, closed=True)
+        edges = [e for e, _ in profile_spans]
     else:
-        edges = _edges(pts)
+        profile_spans = _edge_spans(pts)
+        edges = [e for e, _ in profile_spans]
         if r1 > 1e-4:
             edges.append(bd.Line((r1, y1), (0, y1)))
         if abs(y1 - y0) > 1e-4:
@@ -412,7 +454,24 @@ def lathe(points, material, name=None, wall=None, angle=2 * math.pi):
             edges.append(bd.Line((0, y0), (r0, y0)))
     face = bd.Plane.XZ * bd.Face(bd.Wire(edges))
     s = _outward(bd.Solid.revolve(face, math.degrees(angle), bd.Axis.Z))
-    return mesh(bd.Rot(0, 0, -90) * s, _fitted(material), name)  # three starts a turn at +z
+    s = mesh(bd.Rot(0, 0, -90) * s, _fitted(material), name)  # three starts a turn at +z
+    if material is not None and material.pbr.texture_repeat and n > 1:
+        ru, rv = material.pbr.texture_repeat
+        half = bd.Rot(0, 0, math.degrees(angle) / 2 - 90) * bd.Plane.XZ.location
+        faces = list(s.faces())
+        by = {}
+        for e, k in profile_spans:
+            if k == n - 1:
+                continue
+            m = e @ 0.5
+            if m.X < 1e-4:
+                continue
+            v = bd.Vertex((half * bd.Location(m)).position)
+            f = min(faces, key=lambda f: f.distance_to(v))
+            if f.distance_to(v) < 1e-2:
+                by.setdefault((_sig3(ru), _sig3(rv * k / (n - 1))), []).append(f)
+        _paint_fitted(s, material, by)
+    return s
 
 
 def _outward(s):
@@ -456,18 +515,57 @@ def catmull_rom(points, closed=False):
 def tube(points, radius, material, name=None, closed=False):
     """Round rod along a smooth curve through the points (three's CatmullRomCurve3 + TubeGeometry)."""
     if len(points) == 2:
-        return rod(points[0], points[1], radius, _fitted(material), name)
+        m = _fitted(material, material.pbr.texture_repeat[::-1], 90) if material is not None and material.pbr.texture_repeat else material
+        return rod(points[0], points[1], radius, m, name)
     beziers = catmull_rom(points, closed)
     wire = bd.Wire([bd.Bezier(*(cad_pt(*p) for p in b)) for b in beziers])
+    faceted = False
     try:
         ring = bd.Plane(wire @ 0, z_dir=wire % 0) * bd.Face(bd.Wire.make_circle(1000 * radius))
         s = _solid(bd.Solid.sweep(ring, path=wire, transition=bd.Transition.TRANSFORMED))
     except Exception:  # a bend tighter than the radius: straight pieces
         s = _faceted_tube(beziers, radius, closed)
-    return mesh(s, _fitted(material), name)
+        faceted = True
+    if material is None or not material.pbr.texture_repeat:
+        return mesh(s, material, name)
+    ru, rv = material.pbr.texture_repeat
+    if faceted:
+        P, rings = _faceted_rings(beziers, radius, closed)
+        sides = len(rings[0])
+        lens = np.linalg.norm(np.diff(P, axis=0), axis=1)
+        shares = lens / lens.sum()
+        mid_P = (P[:-1] + P[1:]) / 2
+        vmap = {}
+        for k, ring in enumerate(rings):
+            for q in ring:
+                vmap.setdefault((round(float(q[0]), 1), round(float(q[1]), 1), round(float(q[2]), 1)), set()).add(k)
+        by = {}
+        for f in s.faces():
+            if len(f.edges()) != 4:
+                continue
+            counts = {}
+            for vt in f.vertices():
+                for k in vmap.get((round(vt.X, 1), round(vt.Y, 1), round(vt.Z, 1)), ()):
+                    counts[k] = counts.get(k, 0) + 1
+            hit = [k for k in counts if counts[k] >= 2 and counts.get(k + 1, 0) >= 2]
+            i = hit[0] if hit else int(np.argmin(np.linalg.norm(mid_P - np.array(tuple(f.center())), axis=1)))
+            by.setdefault((_sig3(rv / sides), _sig3(ru * shares[i])), []).append(f)
+        s = mesh(s, _fitted(material), name)
+        _paint_fitted(s, material, by, rotation=90)
+        return s
+    fs = [f for f in s.faces() if f.geom_type != bd.GeomType.PLANE]
+    if len(fs) == 1:
+        return mesh(s, _fitted(material, (rv, ru), 90), name)
+    A = sum(f.area for f in fs)
+    by = {}
+    for f in fs:
+        by.setdefault((_sig3(rv), _sig3(ru * f.area / A)), []).append(f)
+    s = mesh(s, _fitted(material), name)
+    _paint_fitted(s, material, by, rotation=90)
+    return s
 
 
-def _faceted_tube(beziers, radius, closed, steps=6, sides=12):
+def _faceted_rings(beziers, radius, closed, steps=6, sides=12):
     t = np.linspace(0, 1, steps + 1)[:-1, None]
     P = np.vstack([(1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d for a, b, c, d in beziers] + [beziers[-1][3][None]])
     P = np.array([tuple(cad_pt(*p)) for p in P])
@@ -477,12 +575,17 @@ def _faceted_tube(beziers, radius, closed, steps=6, sides=12):
     T /= np.linalg.norm(T, axis=1)[:, None]
     x = np.cross(T[0], (0, 0, 1) if abs(T[0][2]) < 0.9 else (1, 0, 0))
     a = np.arange(sides)[:, None] * 2 * math.pi / sides
-    wires = []
+    rings = []
     for p, d in zip(P, T):
         x = x - d * (x @ d)
         x /= np.linalg.norm(x)
-        ring = p + 1000 * radius * (np.cos(a) * x + np.sin(a) * np.cross(d, x))
-        wires.append(bd.Wire.make_polygon([bd.Vector(*q) for q in ring]))
+        rings.append(p + 1000 * radius * (np.cos(a) * x + np.sin(a) * np.cross(d, x)))
+    return P, rings
+
+
+def _faceted_tube(beziers, radius, closed, steps=6, sides=12):
+    _, rings = _faceted_rings(beziers, radius, closed, steps=steps, sides=sides)
+    wires = [bd.Wire.make_polygon([bd.Vector(*q) for q in ring]) for ring in rings]
     return bd.Solid.make_loft(wires, ruled=True)
 
 
@@ -503,7 +606,12 @@ def cylinder(radius, height, center, material, segments=24, radius_bottom=None, 
         s = bd.Solid.make_loft([bd.Wire.make_polygon([(r * math.cos(a), r * math.sin(a), z) for a in turns]) for r, z in ((r0, 0), (r1, h))], ruled=True)
     else:
         s = bd.Solid.make_cylinder(r0, h) if abs(r0 - r1) < 1e-6 else bd.Solid.make_cone(r0, r1, h)
-    return mesh(bd.Pos(0, 0, -h / 2) * bd.Rot(0, 0, -90) * s, _fitted(material), name).moved(location(center))  # three starts a turn at +z
+    s = mesh(bd.Pos(0, 0, -h / 2) * bd.Rot(0, 0, -90) * s, _fitted(material), name)  # three starts a turn at +z
+    if segments <= 8 and material is not None and material.pbr.texture_repeat:
+        ru, rv = material.pbr.texture_repeat
+        side = [f for f in s.faces() if abs(f.normal_at().Z) < 0.999]
+        _paint_fitted(s, material, {(_sig3(ru / segments), _sig3(rv)): side})
+    return s.moved(location(center))
 
 
 def sphere(radius, center, material, scale=(1, 1, 1), name=None):
