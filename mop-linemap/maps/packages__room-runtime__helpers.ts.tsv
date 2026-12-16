@@ -1,0 +1,52 @@
+1	5	NONE	-	-	-	imports, blank lines, V3 type alias
+6	7	CAD	packages/room_runtime_cad/helpers.py	108	117	attaches material to shape (multi-material arrays are painted per-face with paint() in CAD)
+8	9	VIEWER	demos/cad-glb/index.ts	129	130	main.ts:155 calls cadGlb.build(), which defaults every GLB mesh castShadow/receiveShadow to [true, true] at demos/cad-glb/index.ts:129-130
+10	12	SAME	packages/room_runtime_cad/helpers.py	110	117	sets shape.label when name is truthy and returns the shape
+13	13	NONE	-	-	-	blank line
+14	18	GAP	packages/room_runtime_cad/helpers.py	120	122	fix: upstream place overwrites obj.position and obj.rotation.y (preserving rotX/rotZ); CAD helpers.py:120-122 composes obj.moved(location(pos, (0, rot_y, 0))), shifting and orbiting shapes not at the origin
+19	20	NONE	-	-	-	blank line and doc comment
+21	21	GAP	packages/room_runtime_cad/helpers.py	289	289	fix: upstream box accepts uvScale=1 as 4th argument (helpers.ts:21,23); CAD helpers.py:289 has no uv_scale parameter and uses 4th positional argument for name
+22	22	CAD	packages/room_runtime_cad/helpers.py	284	286	centered box in mm via _block(size)
+23	23	GAP	packages/room_runtime_cad/helpers.py	289	291	fix: upstream calls boxUV(g, uvScale) to scale box-projected metre UVs; CAD helpers.py:289-291 ignores uvScale and only gets 1:1 planar metre UVs from cad
+24	25	CAD	packages/room_runtime_cad/helpers.py	289	291	attaches material via mesh() and moves centered box to location(center)
+26	27	NONE	-	-	-	blank line and doc comment
+28	32	CAD	packages/room_runtime_cad/helpers.py	294	296	computes size (max - min) and center ((min + max) / 2) and delegates to box()
+33	34	NONE	-	-	-	blank line and doc comment
+35	37	CAD	packages/room_runtime_cad/helpers.py	299	304	num 4: RoundedBoxGeometry segment count, B-rep fillet is exact; clamps radius to min(radius, s/2 - 0.001) and fillets all edges of _block(size)
+38	38	GAP	packages/room_runtime_cad/helpers.py	76	106	limit: build123d/cad has no per-vertex triplanar UV attribute on B-rep faces; CAD helpers.py:76-106 uses parametric _metric on curved fillets and skips faces narrower than 2 cm (line 93) instead of boxUV
+39	40	CAD	packages/room_runtime_cad/helpers.py	305	305	attaches material via mesh() and moves filleted box to location(center)
+41	45	NONE	-	-	-	blank line and doc comment
+46	62	GAP	packages/room_runtime_cad/helpers.py	76	106	limit: build123d/cad has no per-vertex triplanar UV attribute on B-rep faces; CAD has no box_uv(geometry, scale) function and relies on 1:1 planar cad.engine.uv on planes and midpoint-scaled parametric _metric in helpers.py:76-106 on curved faces (skipping <2 cm faces)
+63	69	NONE	-	-	-	blank line and doc comment
+70	75	GAP	packages/room_runtime_cad/helpers.py	318	318	fix: upstream sweep accepts { closed=false, caps=true }; CAD helpers.py:318 takes closed=False only, lacks a caps option, and always builds a capped solid
+76	80	CAD	packages/room_runtime_cad/helpers.py	325	332	normalizes plane_normal, converts path to CAD points/edges, and forms cross-section frame (n x d, d)
+81	82	NONE	-	-	-	blank line and comment
+83	95	GAP	packages/room_runtime_cad/helpers.py	330	359	fix: upstream miters every polyline corner and clamps miter dot at 0.2 (max 5x reach); CAD helpers.py:330 rounds path turns <=35 deg via _edges(soft=SOFT) and helpers.py:353 has no 0.2 miter clamp in _mitered
+96	97	NONE	-	-	-	blank line and comment
+98	101	GAP	packages/room_runtime_cad/helpers.py	76	106	limit: build123d/cad has no custom per-vertex UV attribute on B-rep faces; upstream computes profile arc-length v UVs (helpers.ts:98-101) while CAD relies on cad planar/parametric UVs
+102	102	NONE	-	-	-	blank line
+103	109	CAD	packages/room_runtime_cad/helpers.py	331	341	places profile [s, t] in the (n x d, n) cross-section plane along the sweep path
+110	110	NONE	-	-	-	blank line
+111	131	GAP	packages/room_runtime_cad/helpers.py	331	369	limit: build123d/cad has no per-vertex UV attribute on B-rep faces; CAD helpers.py:331-369 sweeps a closed solid (closing open profiles via _profile at 366-369, so 2-point ribbons fail) and cannot assign path-length/profile-length (along, pv[j]) UVs
+132	132	NONE	-	-	-	blank line
+133	141	GAP	packages/room_runtime_cad/helpers.py	318	364	fix: upstream omits end caps when caps=false (used by crown in walls.ts:153); CAD helpers.py:318,331-364 always builds a capped solid and has no caps option
+142	142	NONE	-	-	-	blank line
+143	149	CAD	packages/room_runtime_cad/helpers.py	333	341	num 3: XYZ float stride for BufferAttribute; returns outward valid bd.Solid or bd.Compound
+150	151	NONE	-	-	-	blank line and doc comment
+152	155	GAP	packages/room_runtime_cad/helpers.py	379	402	fix: upstream lathe(points, mat, segments=32) makes an open uncapped shell with 0..1 UVs and polygonal revolution for low segments; CAD helpers.py:379-402 has no segments arg (3rd arg is name), closes open profiles to the axis unless wall= is given, and applies metre _metric UVs
+156	156	NONE	-	-	-	blank line
+157	158	CAD	packages/room_runtime_cad/helpers.py	425	448	num 32: tubular segment count, B-rep Bezier curve is exact; catmull_rom computes identical centripetal CatmullRomCurve3 Bezier segments
+159	160	GAP	packages/room_runtime_cad/helpers.py	443	454	fix: upstream TubeGeometry makes an open uncapped tube with 0..1 UVs and 8 radial segments; CAD helpers.py:443-454 builds a capped solid with metre _metric UVs and falls back to 12-sided _faceted_tube on tight bends
+161	161	NONE	-	-	-	blank line
+162	164	GAP	packages/room_runtime_cad/helpers.py	484	493	fix: upstream CylinderGeometry has 0..1 UVs (repeats per cylinder) and supports pointed pyramids (radius=0 with segments<=8); CAD helpers.py:484-493 applies metre _metric UVs via mesh() and make_polygon fails if r0 or r1 is 0 with segments<=8
+165	165	NONE	-	-	-	blank line
+166	167	GAP	packages/room_runtime_cad/helpers.py	496	500	fix: upstream SphereGeometry has 0..1 UVs (repeats per sphere); CAD helpers.py:496-500 builds the same sphere and seam at -x, but mesh() (helpers.py:115-116) applies metre _metric UVs changing texture scale
+168	170	CAD	packages/room_runtime_cad/helpers.py	498	500	scales sphere by (scale[0], scale[2], scale[1]) in CAD axes and moves to location(center)
+171	172	NONE	-	-	-	blank line and doc comment
+173	180	SAME	packages/room_runtime_cad/helpers.py	195	197	computes the exact same steps+1 circle points with default steps=6
+181	185	NONE	-	-	-	blank line and doc comment
+186	196	CAD	packages/room_runtime_cad/helpers.py	503	511	num 0.5: unit-sphere half-diameter (doubled at line 191) and disc-to-square inverse factor, replaced by direct sin(a)/cos(a) grid; num 32: sphere width segments, B-rep uses 17x17 grid; num 24: sphere height segments, B-rep uses 17x17 grid
+197	197	NONE	-	-	-	comment
+198	204	CAD	packages/room_runtime_cad/helpers.py	513	519	seam taper K, corner pinch 0.07, bulge 0.04, size*500 mm scaling, and B-spline surface halves
+205	205	GAP	packages/room_runtime_cad/helpers.py	518	520	limit: build123d/cad has no per-vertex triplanar UV attribute on B-rep B-spline faces; CAD pillow helpers.py:518-520 uses midpoint-scaled parametric UVs via _metric, distorting near seams where d(sin a)/da -> 0 instead of boxUV
+206	207	CAD	packages/room_runtime_cad/helpers.py	520	520	assembles outward solid from two halves and attaches material via mesh()

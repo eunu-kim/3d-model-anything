@@ -1,0 +1,12 @@
+1	5	NONE	-	-	-	imports, blank line, and comments
+6	7	VIEWER	apps/room-viewer/src/main.ts	9	9	environments and mirrors WeakMaps initialized when lighting.ts is imported at main.ts:9 and shared across all rooms including cad-glb
+8	13	VIEWER	apps/room-viewer/src/main.ts	177	177	disposeMirror called at main.ts:177 when a reloaded room replaces an environment mirror (including cad-glb mirrors from demos/cad-glb/index.ts:217-222,257)
+14	19	VIEWER	apps/room-viewer/src/main.ts	46	46	replaceEnvironment called by configureRenderer at main.ts:46 and by bakeEnvironment via applyRoomRendering at main.ts:133 -> render.ts:255 for cad-glb
+20	21	NONE	-	-	-	blank line and JSDoc comment
+22	33	VIEWER	apps/room-viewer/src/main.ts	46	46	configureRenderer (shadows, PCFShadowMap, AgXToneMapping, exposure 1.1, RoomEnvironment PMREM, environmentIntensity 0.18) called at main.ts:46 (and capture.ts:118, play/main.ts:43) for all rooms including cad-glb
+34	39	NONE	-	-	-	blank line and JSDoc comment
+40	55	VIEWER	apps/room-viewer/src/main.ts	133	133	bakeEnvironment entry, defaults, PMREMGenerator, and shadowMap refresh called via applyRoomRendering at main.ts:133 -> render.ts:255 with environment settings from demos/cad-glb/index.ts:230,257
+56	64	VIEWER	apps/room-viewer/src/main.ts	133	133	bakeEnvironment capture() CubeCamera(0.05, 30) into HalfFloatType WebGLCubeRenderTarget runs via main.ts:133 -> render.ts:255 for cad-glb
+65	76	VIEWER	apps/room-viewer/src/main.ts	133	133	bakeEnvironment multi-bounce PMREM loop, environmentIntensity assignment, and static shadow freeze run via main.ts:133 -> render.ts:255 for cad-glb
+77	84	VIEWER	apps/room-viewer/src/main.ts	133	133	bakeEnvironment 512px mirror cube capture runs via main.ts:133 -> render.ts:255 when demos/cad-glb/index.ts:217-222,257 provides environment.mirror
+85	85	NONE	-	-	-	closing brace

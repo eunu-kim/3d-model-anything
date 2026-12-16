@@ -1,0 +1,63 @@
+1	3	NONE	-	-	-	
+4	9	CAD	packages/room_runtime_cad/materials.py	102	106	canvas_tex draws on Canvas and returns sRGB Texture
+10	10	VIEWER	demos/cad-glb/index.ts	123	124	called via apps/room-viewer/src/main.ts:155 -> demos/index.ts:3 -> demos/cad-glb/index.ts:98; sets anisotropy=8 on every GLB texture
+11	13	CAD	packages/room_runtime_cad/materials.py	72	73	Texture stores repeat=(repeat, repeat) via _pair
+14	18	NONE	-	-	-	
+19	20	SAME	demos/office_v2_cad/materials.py	75	75	rug_texture wraps draw in canvas_tex(2048, 2048, draw)
+21	34	SAME	demos/office_v2_cad/materials.py	18	30	rug base fill, motif palette, and 5-petal flower helper
+35	50	SAME	demos/office_v2_cad/materials.py	33	44	rug vines (260 quadratic-curve strokes)
+51	55	SAME	demos/office_v2_cad/materials.py	46	48	dense small florals (9000 flowers)
+56	56	SAME	demos/office_v2_cad/materials.py	49	49	medallion globalAlpha = 0.85
+57	68	SAME	demos/office_v2_cad/materials.py	51	59	central medallion ellipses and 700 medallion florals
+69	84	SAME	demos/office_v2_cad/materials.py	62	74	rug border bands and 900 border florals
+85	88	NONE	-	-	-	
+89	108	SAME	demos/office_v2_cad/materials.py	78	96	outside_texture procedural sky, shrubs, fence, lawn
+109	110	NONE	-	-	-	
+111	131	CAD	demos/office_v2_cad/materials.py	99	114	neon_texture draws 512x128 glow text onto sRGB canvas_tex
+132	133	NONE	-	-	-	
+134	145	SAME	demos/office_v2_cad/materials.py	121	134	grid_texture 256x256 honeycomb grid
+146	146	NONE	-	-	-	
+147	160	SAME	demos/office_v2_cad/materials.py	137	162	screen_texture wallpaper branch (256x256 gradient + dock icons)
+161	174	SAME	demos/office_v2_cad/materials.py	151	162	screen_texture code branch (mulberry32(5) syntax blocks)
+175	178	NONE	-	-	-	
+179	196	CAD	packages/room_runtime_cad/materials.py	84	94	cached disk texture loader tex() replaces async TextureLoader preload
+197	197	GAP	-	-	-	limit: glTF 2.0 sampler has no anisotropy field; upstream sets anisotropy=16 on shell textures, demos/cad-glb/index.ts:124 sets 8 on all GLB textures
+198	205	CAD	packages/room_runtime_cad/materials.py	84	94	sRGB colorSpace is set by glTF slot and tex() raises FileNotFoundError on missing file
+206	212	SAME	demos/office_v2_cad/materials.py	165	168	stex loads office-v2/<f> with (rx, ry) repeat
+213	213	NONE	-	-	-	
+214	218	SAME	demos/office_v2_cad/materials.py	177	178	memoized office_materials() singleton via @functools.cache
+219	219	NONE	-	-	-	
+220	221	SAME	demos/office_v2_cad/materials.py	178	179	create() loads base shared materials()
+222	230	CAD	demos/office_v2_cad/materials.py	171	174	paint() helper with 0.6 m orange-peel normal and roughness maps
+231	231	SAME	demos/office_v2_cad/materials.py	224	224	neon('HOT TIPS', '#ffe23a')
+232	233	SAME	demos/office_v2_cad/materials.py	187	188	return palette and wall paint material
+234	234	SAME	demos/office_v2_cad/materials.py	189	189	flat ceiling white paint material
+235	235	NONE	-	-	-	
+236	237	CAD	demos/office_v2_cad/materials.py	191	192	trim and door semi-gloss painted materials
+238	238	NONE	-	-	-	
+239	246	CAD	demos/office_v2_cad/materials.py	194	195	floor laminate planks with normal_scale (0.9, -0.9)
+247	247	NONE	-	-	-	
+248	248	SAME	demos/office_v2_cad/materials.py	197	197	jamb_pine oak texture set without diffuse
+249	254	CAD	demos/office_v2_cad/materials.py	198	203	vinyl, pot_lens, pot_lens_off, pot_baffle, hinge_brass, hinge_black
+255	255	GAP	-	-	-	limit: threejs_materials GLB export has one texture_repeat per material; _same_repeat (packages/room_runtime_cad/materials.py:120-147) downsamples the 2048x2048 rug map in demos/office_v2_cad/materials.py:204 to 409x409 tiled 5x5 to match carpet normal repeat 1.2
+256	257	SAME	demos/office_v2_cad/materials.py	205	206	acoustic and cabinet materials
+258	259	SAME	demos/office_v2_cad/materials.py	207	208	walnut and butcher_block materials
+260	261	CAD	demos/office_v2_cad/materials.py	209	210	black_metal and black_plastic
+262	262	SAME	demos/office_v2_cad/materials.py	211	211	leather
+263	264	CAD	demos/office_v2_cad/materials.py	212	213	green_screen and wire
+265	265	GAP	-	-	-	limit: glTF 2.0 has no depthWrite field; GLTFLoader forces depthWrite=false for alphaMode BLEND on clear_bin (demos/office_v2_cad/materials.py:214), whereas upstream MeshStandardMaterial defaults to depthWrite=true
+266	267	CAD	demos/office_v2_cad/materials.py	215	216	cd and screen
+268	269	GAP	-	-	-	limit: demos/office_v2_cad/materials.py:181,217-218 produces the same black (#000000) screenWallpaper and screenCode PBR materials, but PbrProperties uses 6-digit hex and linemap.py matches hex strings literally (#000 vs #000000)
+270	270	CAD	demos/office_v2_cad/materials.py	219	219	softbox_white
+271	271	GAP	-	-	-	limit: demos/office_v2_cad/materials.py:220 produces the same #111111 softboxBlack material, but PbrProperties uses 6-digit hex and linemap.py matches hex strings literally (#111 vs #111111)
+272	275	CAD	demos/office_v2_cad/materials.py	183	221	softbox_grid with grid_texture map and emissive_map
+276	277	CAD	demos/office_v2_cad/materials.py	222	223	pot_white and leaf
+278	278	GAP	-	-	-	limit: glTF 2.0 has no toneMapped or additive-blending field; demos/office_v2_cad/materials.py:117-118,224 omits toneMapped:false and demos/cad-glb/index.ts:126-127 forces depthWrite:false with AdditiveBlending whereas upstream defaults depthWrite:true
+279	279	GAP	-	-	-	limit: glTF 2.0 has no toneMapped field; demos/office_v2_cad/materials.py:225 omits toneMapped:false on led_blue (changes color in non-composer/fast render mode)
+280	280	NONE	-	-	-	
+281	281	CAD	demos/office_v2_cad/materials.py	227	227	outside HDR window view texture
+282	282	GAP	-	-	-	fix: demos/office_v2_cad/materials.py:228 omits fit=True on outside_fallback so it tiles per metre instead of fitting 0..1 face UVs like upstream outsideTexture()
+283	288	CAD	demos/office_v2_cad/materials.py	229	234	glass, steel, cardboard, red, orange, yellow
+289	289	SAME	demos/office_v2_cad/materials.py	235	235	silver from shared base palette
+290	291	CAD	demos/office_v2_cad/materials.py	236	237	printer_grey and poster_paper
+292	293	NONE	-	-	-	

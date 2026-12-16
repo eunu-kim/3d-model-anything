@@ -1,0 +1,38 @@
+1	10	NONE	-	-	-	imports and blank line
+11	11	GAP	-	-	-	fix: upstream DEFAULT_AO defaults intensity to 0.85 so AO is on when render.ao or render.ao.intensity is omitted, whereas demos/cad-glb/index.ts:229 sets render.ao to { intensity: 0, ...pp.ao } or { intensity: 0 }, disabling AO unless postprocessing.ao.intensity > 0 is explicitly given
+12	15	NONE	-	-	-	blank line and comment
+16	21	VIEWER	apps/room-viewer/src/main.ts	14	14	top-level ShaderChunk.opaque_fragment NaN/Inf clamp runs on import of render.ts at main.ts:14 (and capture.ts:10, play/main.ts:7) for all rooms including cad-glb
+22	30	NONE	-	-	-	blank line and JSDoc comment
+31	40	VIEWER	apps/room-viewer/src/main.ts	63	63	SceneAOPass class fields instantiated by createPipeline at render.ts:134 from main.ts:63 for all rooms including cad-glb
+41	44	VIEWER	apps/room-viewer/src/main.ts	626	626	SceneAOPass.drawScene called by SceneAOPass.render via pipeline.render() at main.ts:626 for cad-glb
+45	60	VIEWER	apps/room-viewer/src/main.ts	63	63	SceneAOPass constructor (4x MSAA half-float target, shared DepthTexture, post target, FullScreenQuad copy) called by createPipeline at render.ts:134 from main.ts:63
+61	65	VIEWER	apps/room-viewer/src/main.ts	648	648	SceneAOPass.setSize called by EffectComposer via pipeline.setSize at main.ts:648 and pipeline.setPixelRatio at main.ts:84
+66	77	VIEWER	apps/room-viewer/src/main.ts	626	626	SceneAOPass.sort separates visible opaque and transparent meshes each frame inside pipeline.render() at main.ts:626 (includes cad-glb GLTF BLEND and additive materials from demos/cad-glb/index.ts:127)
+78	94	VIEWER	apps/room-viewer/src/main.ts	626	626	SceneAOPass.render passes 1-2 (opaque render to MSAA target and GTAO blend or copy to post) run via pipeline.render() at main.ts:626 for cad-glb
+95	112	VIEWER	apps/room-viewer/src/main.ts	626	626	SceneAOPass.render passes 3-4 (transparent meshes over opaque depth and copy to writeBuffer) run via pipeline.render() at main.ts:626 for cad-glb
+113	119	VIEWER	apps/room-viewer/src/main.ts	63	63	SceneAOPass.dispose Pass lifecycle method on shared pipeline created at main.ts:63 (same viewer Pass for upstream and cad-glb)
+120	121	NONE	-	-	-	closing brace and blank line
+122	127	VIEWER	apps/room-viewer/src/main.ts	63	63	createPipeline half-float WebGLRenderTarget and EffectComposer setup called at main.ts:63 (and capture.ts:120, play/main.ts:45) for all rooms including cad-glb
+128	128	NONE	-	-	-	blank line
+129	134	VIEWER	apps/room-viewer/src/main.ts	63	63	createPipeline GTAOPass, aoScale-wrapped setSize, and SceneAOPass instantiation called at main.ts:63
+135	148	VIEWER	apps/room-viewer/src/main.ts	63	63	createPipeline setAO closure (GTAO uniforms, PD denoise params, blendIntensity, aoEnabled, halfRes scale) and initial setAO() call run from main.ts:63 and via applyRoomRendering at main.ts:133
+149	156	VIEWER	apps/room-viewer/src/main.ts	63	63	createPipeline ?legacyao A/B branch vs composer.addPass(scenePass) runs at main.ts:63 for all rooms including cad-glb
+157	158	NONE	-	-	-	comments
+159	167	VIEWER	apps/room-viewer/src/main.ts	63	63	createPipeline half-resolution UnrealBloomPass and OutputPass setup runs at main.ts:63 for all rooms including cad-glb
+168	168	NONE	-	-	-	blank line
+169	176	VIEWER	apps/room-viewer/src/main.ts	626	626	pipeline enabled flag, composer property, and render() dispatch called at main.ts:626 (and capture.ts:123, play/main.ts:442) for cad-glb
+177	177	VIEWER	apps/room-viewer/src/main.ts	130	130	pipeline.setSceneRenderer called at main.ts:130 before compiling and applying room rendering for cad-glb
+178	180	VIEWER	apps/room-viewer/src/main.ts	648	648	pipeline.setSize called by viewport ResizeObserver at main.ts:648 (and play/main.ts:382)
+181	183	VIEWER	apps/room-viewer/src/main.ts	84	84	pipeline.setPixelRatio called by resolution() at main.ts:84 (and play/main.ts:370)
+184	188	VIEWER	apps/room-viewer/src/main.ts	133	133	pipeline.setBloom called by configureRoomRendering at render.ts:219 via applyRoomRendering at main.ts:133 with room.bloom from demos/cad-glb/index.ts:250
+189	190	VIEWER	apps/room-viewer/src/main.ts	133	133	pipeline.setAO exposed on pipeline and called by configureRoomRendering at render.ts:220 via applyRoomRendering at main.ts:133
+191	196	VIEWER	apps/room-viewer/src/main.ts	621	621	pipeline.ao getter/setter read and written at main.ts:621 (and play/main.ts:62, 374) for cad-glb
+197	205	NONE	-	-	-	closing braces, Pipeline type alias, blank lines, and JSDoc comment
+206	209	VIEWER	apps/room-viewer/src/main.ts	133	133	configureRoomRendering toneMapping and toneMappingExposure called via precompileRoomRendering (main.ts:131) and applyRoomRendering (main.ts:133) with values from demos/cad-glb/index.ts:53-54,227,249
+210	218	VIEWER	apps/room-viewer/src/main.ts	133	133	configureRoomRendering shadowType update and material needsUpdate recompile called via main.ts:131,133 with SHADOW map from demos/cad-glb/index.ts:55,227
+219	219	VIEWER	apps/room-viewer/src/main.ts	133	133	configureRoomRendering pipeline?.setBloom called via applyRoomRendering at main.ts:133 (and capture.ts:122, play/main.ts:61) with room.bloom from demos/cad-glb/index.ts:250
+220	220	GAP	-	-	-	fix: upstream passes room.render.ao (which may be undefined or omit intensity, falling back to DEFAULT_AO.intensity = 0.85), whereas demos/cad-glb/index.ts:229 always supplies { intensity: 0, ...pp.ao } or { intensity: 0 } so omitting postprocessing.ao or its intensity disables AO instead of using 0.85
+221	223	NONE	-	-	-	closing brace, blank line, and JSDoc comment
+224	235	VIEWER	apps/room-viewer/src/main.ts	131	131	precompileRoomRendering called at main.ts:131 (and play/main.ts:60) for cad-glb before applyRoomRendering
+236	236	NONE	-	-	-	blank line
+237	257	VIEWER	apps/room-viewer/src/main.ts	133	133	applyRoomRendering (envNeutral saturated-light muting and bakeEnvironment call) called at main.ts:133 (and capture.ts:122, play/main.ts:61) with lights, environment, and envSize/envBounces/envNeutral from demos/cad-glb/index.ts:143-149,204-231,257

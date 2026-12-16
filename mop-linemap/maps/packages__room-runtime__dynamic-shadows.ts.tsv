@@ -1,0 +1,11 @@
+1	3	NONE	-	-	-	
+4	10	VIEWER	apps/room-viewer/src/play/main.ts	67	67	DynamicShadows class and state fields; runs for cad-glb via apps/room-viewer/src/main.ts:16 -> play.html:53 -> apps/room-viewer/src/play/main.ts:12,16,47,67 (demos/index.ts:3 -> demos/cad-glb/index.ts:98)
+11	17	VIEWER	apps/room-viewer/src/play/main.ts	67	67	constructor collects shadow-casting SpotLight/DirectionalLight/PointLight from room.lights and sets shadow.autoUpdate = false; runs for cad-glb via apps/room-viewer/src/main.ts:16 -> play/main.ts:67 (lights from demos/cad-glb/index.ts:143-149)
+18	26	VIEWER	apps/room-viewer/src/play/main.ts	67	67	constructor computes conservative local/world bounding spheres and initial matrices for tracked dynamic objects and calls invalidateAll(); runs for cad-glb via apps/room-viewer/src/main.ts:16 -> play/main.ts:65,67
+27	27	NONE	-	-	-	
+28	30	VIEWER	apps/room-viewer/src/play/main.ts	93	93	invalidateAll() marks every shadow-casting light pending; called for cad-glb at apps/room-viewer/src/play/main.ts:93,134,236,391 (and constructor :67) via apps/room-viewer/src/main.ts:16 -> play.html:53
+31	32	NONE	-	-	-	
+33	48	VIEWER	apps/room-viewer/src/play/main.ts	411	411	track() checks moved dynamic objects against previous and current world spheres and queues intersecting light frusta (PointLights conservatively); called for cad-glb at apps/room-viewer/src/play/main.ts:411 via apps/room-viewer/src/main.ts:16 -> play.html:53
+49	50	NONE	-	-	-	
+51	58	VIEWER	apps/room-viewer/src/play/main.ts	412	412	flush() sets shadow.needsUpdate and renderer.shadowMap.needsUpdate immediately when settled or at 10 Hz (100 ms); called for cad-glb at apps/room-viewer/src/play/main.ts:412 via apps/room-viewer/src/main.ts:16 -> play.html:53
+59	59	NONE	-	-	-	

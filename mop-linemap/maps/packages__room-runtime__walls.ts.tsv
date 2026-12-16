@@ -1,0 +1,51 @@
+1	4	NONE	-	-	-	imports and blank line
+5	5	SAME	packages/room_runtime_cad/walls.py	10	10	WALL_TOP = 3.24 default wall height
+6	6	NONE	-	-	-	blank line
+7	9	GAP	packages/room_runtime_cad/walls.py	14	25	fix: upstream Opening union (walls.ts:7-9) has no id field; CAD walls.py:14-25 Opening dataclass requires id: str as first positional field for part naming
+10	33	NONE	-	-	-	blank lines and WallDef interface declaration
+34	36	CAD	packages/room_runtime_cad/walls.py	47	49	wall_point computes origin + u*w.u + (0,v,0) + out*w.n
+37	38	NONE	-	-	-	blank line and doc comment
+39	41	CAD	packages/room_runtime_cad/walls.py	52	54	wall_location maps wall-local (u, v, out) to room frame via basis(origin, u, UP, n)
+42	44	NONE	-	-	-	blank lines and section comment
+45	47	SAME	packages/room_runtime_cad/walls.py	59	59	PANEL_PROFILE identical 10 points
+48	50	SAME	packages/room_runtime_cad/walls.py	60	62	CASING_PROFILE identical 12 points (including repeated hard-edge point)
+51	55	SAME	packages/room_runtime_cad/walls.py	63	63	BASEBOARD_PROFILE identical 8 points
+56	56	NONE	-	-	-	comment
+57	59	SAME	packages/room_runtime_cad/walls.py	65	65	CROWN_PROFILE identical points and 8-step arc
+60	78	CAD	packages/room_runtime_cad/walls.py	68	76	wall_shape outer boundary with ext=[e0,e1] and sorted floor-reaching rect notches
+79	99	CAD	packages/room_runtime_cad/walls.py	77	86	wall_shape rect and arched window holes converted to flat face via outline(shape, holes)
+100	105	NONE	-	-	-	blank line and doc comment
+106	126	GAP	packages/room_runtime_cad/walls.py	116	120	fix: upstream paintSlabEnds hardcodes w.ext ?? [0.3, 0.3] (ignoring buildWall ext when w.ext is unset, leaving ends trim for ext!=0.3); CAD walls.py:116-120 checks slab.bounding_box() min/max X so ends stay paint for any ext, and skips jambs if thickness<=0.001 m
+127	127	NONE	-	-	-	blank line
+128	133	CAD	packages/room_runtime_cad/walls.py	107	152	wall_parts/build_wall setup: wall-<name>, default m=materials(), ext=0.3, top=w.height, trim=w.trim_material or m.trim
+134	139	CAD	packages/room_runtime_cad/walls.py	114	121	num 24: curveSegments tessellation for arched holes, B-rep uses exact arc; extrudes slab, moves by out=-w.thickness, names slab
+140	140	NONE	-	-	-	blank line
+141	147	SAME	packages/room_runtime_cad/walls.py	123	127	sweeps closed PANEL_PROFILE around each [u0,v0,u1,v1] panel with trim (CAD disambiguates sibling labels via _run_namer)
+148	150	NONE	-	-	-	blank line and comments
+151	151	CAD	packages/room_runtime_cad/walls.py	11	11	UP = (0, 1, 0) vertical vector
+152	152	SAME	packages/room_runtime_cad/walls.py	131	131	crown guard (default True in WallDef)
+153	154	GAP	packages/room_runtime_cad/walls.py	131	132	fix: upstream sweeps crown with { caps: false } (open ends); CAD walls.py:132 sweeps a capped solid because helpers.py:318 has no caps option
+155	162	GAP	packages/room_runtime_cad/walls.py	133	138	fix: upstream sorts baseboard gaps stably by g0 only (walls.ts:157), so tied g0 gaps [[1.0,2.5],[1.0,2.0]] yield runs [0..1.0] and [2.0..4.0]; CAD walls.py:135 uses sorted(gaps) which tie-breaks by g1, yielding runs [0..1.0] and [2.5..4.0]
+163	164	NONE	-	-	-	blank line and comment
+165	173	SAME	packages/room_runtime_cad/walls.py	140	146	sweeps CASING_PROFILE open for floor doors (v0==0) and closed for windows (v0!=0) with trim (CAD names casing-<id>)
+174	174	GAP	packages/room_runtime_cad/walls.py	141	142	fix: upstream calls buildWindow(w, o) without forwarding buildWall's m parameter (so arched windows always use default materials()); CAD walls.py:142 forwards m to _build_window(w, o, m)
+175	177	SAME	packages/room_runtime_cad/walls.py	147	152	returns wall parts / compound wall-<name>
+178	179	NONE	-	-	-	blank line and doc comment
+180	185	CAD	packages/room_runtime_cad/walls.py	155	161	_build_window setup: radius r, center cu, wall_point helper, parts list (grouped as window-<id> at line 186)
+186	187	NONE	-	-	-	blank line and comment
+188	191	SAME	packages/room_runtime_cad/walls.py	164	166	sweeps CASING_PROFILE around 24-step arch down to stool = o.v0 - 0.01 with m.trim
+192	193	NONE	-	-	-	blank line and comment
+194	198	CAD	packages/room_runtime_cad/walls.py	167	167	stool (interior sill) box with identical dimensions, position, wall_location orientation, and m.trim
+199	202	CAD	packages/room_runtime_cad/walls.py	168	168	apron box with identical dimensions, position, wall_location orientation, and m.trim
+203	204	NONE	-	-	-	blank line and comment
+205	218	CAD	packages/room_runtime_cad/walls.py	171	175	sash frame depth=-0.12, bar=0.045, stiles and bottom rail placed via put() with m.trim
+219	219	SAME	packages/room_runtime_cad/walls.py	176	176	transom bar at springline (height bar * 1.4)
+220	220	SAME	packages/room_runtime_cad/walls.py	177	177	meeting rail at v = 2.0 (height bar * 1.6)
+221	222	SAME	packages/room_runtime_cad/walls.py	178	180	center mullion (bar * 0.8) and transom mullion (bar * 0.6) placed at depth with thickness 0.045
+223	223	NONE	-	-	-	comment
+224	226	GAP	packages/room_runtime_cad/walls.py	181	182	fix: upstream archProfile (walls.ts:225) omits the 4th closing edge at s=-bar/2 leaving the inner underside open; CAD walls.py:182 + helpers.py:369 closes the profile into a 4-sided solid
+227	228	NONE	-	-	-	blank line and comment
+229	234	CAD	packages/room_runtime_cad/walls.py	184	184	arched glass outline (u0,v0) -> (u0,spring) -> arch -> (u1,v0)
+235	235	GAP	packages/room_runtime_cad/walls.py	185	185	fix: upstream glass is a 0-thickness one-sided ShapeGeometry (walls.ts:235); CAD walls.py:185 extrudes a 3 mm solid (0.003 m) visible from both sides
+236	236	GAP	demos/cad-glb/index.ts	129	130	fix: upstream sets glass.castShadow = false (walls.ts:236); CAD walls.py:185 records no shadow override and demos/cad-glb/index.ts:129-130 defaults every GLB mesh to castShadow=true
+237	241	GAP	packages/room_runtime_cad/walls.py	185	186	fix: upstream places flat glass at out = depth - 0.005 (walls.ts:238); CAD walls.py:185 places the back of its 3 mm extrusion at out = depth - 0.0065 so the front face sits at depth - 0.0035 (+1.5 mm toward room)

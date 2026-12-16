@@ -1,0 +1,16 @@
+1	18	NONE	-	-	-	
+19	25	VIEWER	demos/cad-glb/index.ts	245	248	batchStatic entry, matrix update, rootSet/groups/noop setup; runs for cad-glb via apps/room-viewer/src/main.ts:201 (play/main.ts:58, tools/capture.ts:121) -> demos/cad-glb/index.ts:246 (import :10), and main.ts:225,334 -> knolling.ts:125 (import :4)
+26	34	VIEWER	demos/cad-glb/index.ts	245	248	visit visibility, noMerge/physics filtering, and vroot scoping per wall/ceiling/dynamic body (demos/cad-glb/index.ts:140,211,246; apps/room-viewer/src/main.ts:201, play/main.ts:58)
+35	44	VIEWER	demos/cad-glb/index.ts	245	248	mesh eligibility predicate (opaque single-material static BufferGeometry mesh without children/morphs/custom render hooks); runs for cad-glb via apps/room-viewer/src/main.ts:201 -> demos/cad-glb/index.ts:246
+45	56	VIEWER	demos/cad-glb/index.ts	245	248	attribute signature, batch key with fingerprint(mat), child recursion, and initial visit(root, root, false); runs for cad-glb via apps/room-viewer/src/main.ts:201 -> demos/cad-glb/index.ts:246
+57	57	NONE	-	-	-	
+58	70	VIEWER	demos/cad-glb/index.ts	245	248	per-group relative transform baking (bakeGeometry), mergeGeometries, and bounding box/sphere computation; runs for cad-glb via apps/room-viewer/src/main.ts:201 -> demos/cad-glb/index.ts:246
+71	85	VIEWER	demos/cad-glb/index.ts	245	248	create merged batch:* mesh, copy shadow/renderOrder/physics/batched metadata, attach to vroot, remove originals, return counts; runs for cad-glb via apps/room-viewer/src/main.ts:201 -> demos/cad-glb/index.ts:246
+86	86	NONE	-	-	-	
+87	88	VIEWER	demos/cad-glb/index.ts	245	248	material fingerprint WeakMap cache and IGNORE property set; used by batchStatic via apps/room-viewer/src/main.ts:201 -> demos/cad-glb/index.ts:246
+89	93	NONE	-	-	-	
+94	108	VIEWER	demos/cad-glb/index.ts	245	248	fingerprint(mat) cache lookup, custom-shader guard, sorted property loop, primitive and Color serialization; called from batch.ts:48 via apps/room-viewer/src/main.ts:201 -> demos/cad-glb/index.ts:246
+109	123	VIEWER	demos/cad-glb/index.ts	245	248	fingerprint(mat) Vector2/Texture/Euler/Array/fn/fallback serialization and cache write; called from batch.ts:48 via apps/room-viewer/src/main.ts:201 -> demos/cad-glb/index.ts:246
+124	125	NONE	-	-	-	
+126	134	VIEWER	demos/cad-glb/index.ts	245	248	bakeGeometry Float32 copy of standard vertex attributes (position, normal, uv, uv1, color, tangent); called from batch.ts:65 via apps/room-viewer/src/main.ts:201 -> demos/cad-glb/index.ts:246
+135	152	VIEWER	demos/cad-glb/index.ts	245	248	bakeGeometry index copy/synthesis, negative-determinant winding flip, setIndex, and applyMatrix4; called from batch.ts:65 via apps/room-viewer/src/main.ts:201 -> demos/cad-glb/index.ts:246

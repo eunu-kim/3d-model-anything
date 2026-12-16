@@ -1,0 +1,58 @@
+1	3	NONE	-	-	-	import, blank line, comment
+4	16	SAME	packages/room_runtime_cad/materials.py	22	25	all 11 COLORS entries with identical hex values (keys in snake_case)
+17	17	NONE	-	-	-	blank line
+18	19	CAD	packages/room_runtime_cad/materials.py	84	86	loads texture files from disk and caches encoded data URIs via @functools.cache _file_uri
+20	20	VIEWER	demos/cad-glb/index.ts	123	124	main.ts:155 calls cadGlb.build(), which sets v.anisotropy = 8 on every GLB texture at demos/cad-glb/index.ts:123-124
+21	21	NONE	-	-	-	blank line
+22	24	GAP	demos/cad-glb/index.ts	123	124	fix: main.ts:42 calls setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy()), updating materials.ts anisotropy (e.g. 16); CAD viewer demos/cad-glb/index.ts:124 ignores it and hardcodes v.anisotropy = 8
+25	25	NONE	-	-	-	blank line
+26	36	CAD	packages/room_runtime_cad/materials.py	84	94	Python reads local texture files synchronously on demand and caches them via _file_uri instead of browser async preloading
+37	37	NONE	-	-	-	blank line
+38	48	CAD	packages/room_runtime_cad/materials.py	84	94	reads files from WEB_ASSETS/textures/<path>; glTF default sampler wrap is REPEAT
+49	49	GAP	demos/cad-glb/index.ts	123	124	fix: upstream applies dynamic anisotropy from setMaxAnisotropy() to loaded textures (materials.ts:49); CAD viewer demos/cad-glb/index.ts:124 hardcodes v.anisotropy = 8
+50	57	CAD	packages/room_runtime_cad/materials.py	84	94	glTF baseColorTexture is sRGB and normal/roughness maps are linear; tex() raises FileNotFoundError on missing files and caches loaded URIs
+58	58	NONE	-	-	-	blank line
+59	63	CAD	packages/room_runtime_cad/materials.py	89	94	looks up cached texture by path and raises FileNotFoundError when missing
+64	66	NONE	-	-	-	blank line and comments
+67	71	CAD	packages/room_runtime_cad/materials.py	72	77	Texture.repeated clones the Texture sharing the same uri with a new (repeat, repeat)
+72	84	NONE	-	-	-	blank lines and TexturedOptions interface declaration
+85	96	GAP	packages/room_runtime_cad/materials.py	233	239	fix: upstream textured requires all three _diff/_nor/_rough maps (throwing if any is missing) and applies signed Vector2(normalScale, normalScale); CAD materials.py:235-238 silently skips missing slots when at least one exists (e.g. set='plaster'), fails on numeric hex color (line 239 lstrip), and drops negative normal_scale signs in materials.py:191,204
+97	99	NONE	-	-	-	blank lines and section comment
+100	106	CAD	packages/room_runtime_cad/materials.py	102	106	creates Canvas(w, h), invokes draw, encodes RGBA image to Texture; glTF baseColorTexture is sRGB with REPEAT wrap
+107	107	GAP	demos/cad-glb/index.ts	123	124	fix: upstream sets CanvasTexture.anisotropy to dynamic anisotropy from setMaxAnisotropy() (materials.ts:107); CAD viewer demos/cad-glb/index.ts:124 hardcodes v.anisotropy = 8
+108	109	SAME	packages/room_runtime_cad/materials.py	106	106	returns encoded Texture
+110	111	NONE	-	-	-	blank line and doc comment
+112	113	SAME	packages/room_runtime_cad/materials.py	296	296	512x512 canvas_tex wrapper for plaid_texture
+114	115	SAME	packages/room_runtime_cad/materials.py	275	276	base #e3d3c1 fill over full tile
+116	117	SAME	packages/room_runtime_cad/materials.py	277	277	tartan band tuple list header
+118	118	SAME	packages/room_runtime_cad/materials.py	278	278	dusty pink wide band (0.0, 0.16, #c9a99a, 0.55)
+119	119	SAME	packages/room_runtime_cad/materials.py	279	279	first dark olive pinstripe (0.2, 0.025, #6f6a5c, 0.8)
+120	121	SAME	packages/room_runtime_cad/materials.py	280	281	second dark olive pinstripe and taupe band
+122	122	SAME	packages/room_runtime_cad/materials.py	282	282	red hairline band (0.6, 0.012, #8a4f4a, 0.7)
+123	123	SAME	packages/room_runtime_cad/materials.py	283	283	grey band (0.72, 0.05, #8d8575, 0.6)
+124	125	SAME	packages/room_runtime_cad/materials.py	284	284	last dark olive pinstripe (0.86, 0.018, #6f6a5c, 0.8)
+126	131	SAME	packages/room_runtime_cad/materials.py	285	288	draws each tartan band across warp and weft with alpha
+132	133	SAME	packages/room_runtime_cad/materials.py	289	289	diagonal twill alpha 0.06
+134	142	SAME	packages/room_runtime_cad/materials.py	290	295	fine diagonal #000 twill strokes every 4 px across tile
+143	144	NONE	-	-	-	blank line and doc comment
+145	161	SAME	packages/room_runtime_cad/materials.py	299	307	256x256 vertical woven stripes with identical base and 5 stripe offsets, widths, and colors
+162	163	NONE	-	-	-	blank line and doc comment
+164	183	SAME	packages/room_runtime_cad/materials.py	310	327	512x512 linear gradient and 900 mulberry32(7) ellipses with identical colors, sizes, and RNG call order
+184	185	NONE	-	-	-	blank line and doc comment
+186	204	SAME	packages/room_runtime_cad/materials.py	330	345	256x256 diamond grid with mulberry32(3) and identical base, palette, and 16 px diamond geometry
+205	205	NONE	-	-	-	blank line
+206	214	SAME	packages/room_runtime_cad/materials.py	28	40	bit-identical 32-bit unsigned mulberry32 PRNG
+215	217	NONE	-	-	-	blank lines and section comment
+218	223	SAME	packages/room_runtime_cad/materials.py	354	359	cached singleton palette via @functools.cache materials() returning LazyPalette
+224	224	NONE	-	-	-	blank line
+225	232	CAD	packages/room_runtime_cad/materials.py	350	351	plaster(color) PBR material with roughness 0.92, plaster_nor.jpg repeat 0.5, normal_scale 0.15
+233	233	NONE	-	-	-	blank line
+234	242	CAD	packages/room_runtime_cad/materials.py	359	367	wall, ceiling, trim (DoubleSide), carpet, wood_floor, leather, club_chair, linen_white with identical params
+243	247	CAD	packages/room_runtime_cad/materials.py	368	368	grey_chair with stripe_texture((5, 1)), wool_nor.jpg repeat 3, roughness 1 (_same_repeat tiles 5x1 and 3x3 at common repeat 1.0)
+248	252	GAP	packages/room_runtime_cad/materials.py	369	369	fix: upstream ottoman uses plaid repeat (3.3, 3.3) and linen_nor repeat (3, 3); CAD materials.py:369 hits _same_repeat cutoff >6 at materials.py:131 (11x10 tiles) and falls back to repeat (3.3, 3.3) on both maps
+253	263	CAD	packages/room_runtime_cad/materials.py	370	380	oak, dark_wood, console, mantel, brass, silver, iron, gilt, black_gloss, black_matte, soot with identical params
+264	279	CAD	packages/room_runtime_cad/materials.py	381	384	glass (transparent opacity 0.85), mirror, candle (emissive 0.05), lamp_shade (emissive 0.9, DoubleSide) with identical params
+280	280	GAP	packages/room_runtime_cad/materials.py	385	385	limit: cad/threejs_materials has no KHR_materials_unlit field; CAD materials.py:221-227,385 emulates MeshBasicMaterial using black PBR with specular_intensity=0 and emissive #fff4dc
+281	282	CAD	packages/room_runtime_cad/materials.py	386	387	pot_light_trim (roughness 0.4) and painting (painting_texture, roughness 0.8, fit=True matching 0..1 canvas UV)
+283	283	GAP	packages/room_runtime_cad/materials.py	388	388	fix: upstream kilim has metre repeat (1, 1) on boxUV cushions/pillows (materials.ts:283); CAD materials.py:388 sets fit=True (normalize_uvs=True), stretching the full 256x256 pattern onto every face regardless of size
+284	287	NONE	-	-	-	closing braces, blank line, Palette type alias

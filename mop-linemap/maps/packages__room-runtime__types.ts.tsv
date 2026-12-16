@@ -1,0 +1,16 @@
+1	32	NONE	-	-	-	imports, V3 type alias, BuiltRoom fields layout through render, and comments (imported at demos/cad-glb/index.ts:8)
+33	33	VIEWER	demos/cad-glb/index.ts	253	254	BuiltRoom.walkable implemented by cad-glb at demos/cad-glb/index.ts:85-94,253-254 and called by apps/room-viewer/src/main.ts:438-443
+34	34	VIEWER	demos/cad-glb/index.ts	255	256	BuiltRoom.camera implemented by cad-glb at demos/cad-glb/index.ts:255-256 and read by apps/room-viewer/src/main.ts:210,346-347,468-469
+35	35	NONE	-	-	-	JSDoc comment
+36	36	VIEWER	demos/cad-glb/index.ts	257	257	BuiltRoom.environment implemented by cad-glb at demos/cad-glb/index.ts:204-223,257 and passed to bakeEnvironment via apps/room-viewer/src/main.ts:133 -> render.ts:240,255
+37	37	NONE	-	-	-	JSDoc comment
+38	38	VIEWER	demos/cad-glb/index.ts	259	277	BuiltRoom.loadReference implemented by cad-glb at demos/cad-glb/index.ts:259-277 and called by apps/room-viewer/src/main.ts:231
+39	39	NONE	-	-	-	JSDoc comment
+40	41	VIEWER	demos/cad-glb/index.ts	278	278	BuiltRoom.referenceAvailable and referenceKind implemented by cad-glb at demos/cad-glb/index.ts:278 and read by apps/room-viewer/src/main.ts:196,198,300
+42	46	NONE	-	-	-	JSDoc comment
+47	47	VIEWER	demos/cad-glb/index.ts	245	248	BuiltRoom.optimize implemented by cad-glb at demos/cad-glb/index.ts:245-248 (batchStatic) and called by apps/room-viewer/src/main.ts:201
+48	48	NONE	-	-	-	JSDoc comment
+49	49	VIEWER	demos/cad-glb/index.ts	279	279	BuiltRoom.photos implemented by cad-glb at demos/cad-glb/index.ts:239,279 and read by apps/room-viewer/tools/capture.ts:65,191
+50	76	NONE	-	-	-	closing brace, AOSettings, PhotoPose, and RoomModule id/label type declarations (imported at demos/cad-glb/index.ts:8 and apps/room-viewer/src/main.ts:8)
+77	77	VIEWER	demos/cad-glb/index.ts	98	98	RoomModule.build implemented by cadGlb.build at demos/cad-glb/index.ts:98-281 and called via demos/index.ts:3 from apps/room-viewer/src/main.ts:155
+78	89	NONE	-	-	-	closing brace and RoomLayout interface declaration (populated at demos/cad-glb/index.ts:237,258 and imported by apps/room-viewer/src/layout.ts:1)

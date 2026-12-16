@@ -1,0 +1,109 @@
+1	10	NONE	-	-	-	
+11	12	SAME	demos/office_v2_cad/shell.py	18	19	CEILING and SOFFIT heights
+13	14	NONE	-	-	-	
+15	16	SAME	demos/office_v2_cad/shell.py	22	23	SOFFITS box 1 (north wing)
+17	17	SAME	demos/office_v2_cad/shell.py	24	24	SOFFITS box 2 (north wall over lever door)
+18	18	SAME	demos/office_v2_cad/shell.py	25	25	SOFFITS box 3 (north-east run)
+19	19	SAME	demos/office_v2_cad/shell.py	26	26	SOFFITS box 4 (beam across room)
+20	21	SAME	demos/office_v2_cad/shell.py	27	28	SOFFITS box 5 (beam east end)
+22	26	NONE	-	-	-	
+27	27	SAME	demos/office_v2_cad/shell.py	31	31	POT_LIGHTS_OFF index set
+28	28	NONE	-	-	-	
+29	33	SAME	demos/office_v2_cad/shell.py	34	39	POT_LIGHTS 13 (x, z) coordinates
+34	34	NONE	-	-	-	
+35	35	CAD	demos/office_v2_cad/shell.py	73	73	v3 vector conversion replaced by tuples in WallDef
+36	36	SAME	demos/office_v2_cad/shell.py	41	41	room polygon from scan.json
+37	37	NONE	-	-	-	
+38	45	SAME	demos/office_v2_cad/shell.py	44	49	inside_room ray-casting point-in-polygon
+46	50	NONE	-	-	-	
+51	73	CAD	demos/office_v2_cad/shell.py	60	77	WALLS definitions, end extensions, and clamped openings
+74	74	NONE	-	-	-	
+75	79	CAD	demos/office_v2_cad/shell.py	80	82	on_wall places object via wall_location(w, u, v, out)
+80	84	NONE	-	-	-	
+85	89	SAME	demos/office_v2_cad/shell.py	89	92	BASE_T and BASEBOARD colonial profile
+90	90	NONE	-	-	-	
+91	96	SAME	demos/office_v2_cad/shell.py	94	98	CASING_W and CASING profile
+97	97	NONE	-	-	-	
+98	105	CAD	demos/office_v2_cad/shell.py	101	104	trim setup and door opening filter
+106	116	SAME	demos/office_v2_cad/shell.py	106	116	trim baseboard run splitting around door casings
+117	118	SAME	demos/office_v2_cad/shell.py	117	119	baseboard sweep loop setup and wall extensions
+119	122	SAME	demos/office_v2_cad/shell.py	121	122	wrap outside corners and sweep baseboard runs
+123	127	SAME	demos/office_v2_cad/shell.py	125	125	wall 1 step return baseboard sweep
+128	139	CAD	demos/office_v2_cad/shell.py	126	129	door and window casings swept and grouped as trim
+140	148	NONE	-	-	-	
+149	157	CAD	demos/office_v2_cad/shell.py	141	146	door leaf dimensions and 2-panel/3-panel layout; num 0.0115: interior core clearance between 2D sheets, not needed for solid CAD _leaf
+158	167	CAD	demos/office_v2_cad/shell.py	135	148	door outline and STICKING ogee profile
+168	187	CAD	demos/office_v2_cad/shell.py	147	157	recessed panels cut into both faces of solid door leaf
+188	192	CAD	demos/office_v2_cad/shell.py	147	157	solid CAD _leaf already has full thickness at core and perimeter; num 0.004: backing core inset behind 2D sheets; num 0.012: perimeter edge strip thickness of hollow 2D leaf
+193	193	NONE	-	-	-	
+194	197	CAD	demos/office_v2_cad/shell.py	174	175	handle backset hx, height hy, and front/back loop
+198	210	CAD	demos/office_v2_cad/shell.py	178	181	matte black rose, neck, and lever arm; num 40: lathe segments; num 24: cylinder segments; num 3: RoundedBoxGeometry segments
+211	219	CAD	demos/office_v2_cad/shell.py	184	185	polished brass ball knob lathe; num 40: lathe segments; num 0.086: endpoint 0.058+0.028 already reached by arc(..., pi/2)
+220	224	CAD	demos/office_v2_cad/shell.py	181	186	front/back handle placement and back lever mirroring via s * 0.052
+225	226	SAME	demos/office_v2_cad/shell.py	188	188	latch bolt and strike plate on door edge
+227	228	SAME	demos/office_v2_cad/shell.py	189	189	three hinge knuckle heights
+229	231	CAD	demos/office_v2_cad/shell.py	190	190	hinge knuckle cylinders on hinge edge
+232	232	GAP	-	-	-	fix: demos/office_v2_cad/index.py:71-91 does not write a physics table to scene-settings.json (demos/cad-glb/index.ts:140 reads settings.physics); door meshes lack physics:{type:'static'}
+233	234	SAME	demos/office_v2_cad/shell.py	191	191	return door group
+235	236	NONE	-	-	-	
+237	238	SAME	demos/office_v2_cad/shell.py	194	196	doorStop setup
+239	239	SAME	demos/office_v2_cad/shell.py	72	72	o.v1 already clamped to CEILING - 0.02 in _wall_def
+240	249	CAD	demos/office_v2_cad/shell.py	197	201	door-stop-molding uprights and header
+250	254	NONE	-	-	-	
+255	260	CAD	demos/office_v2_cad/shell.py	204	210	slider window setup and well back zf
+261	267	SAME	demos/office_v2_cad/shell.py	212	218	slider window pine jamb extensions
+268	284	CAD	demos/office_v2_cad/shell.py	221	229	slider vinyl main frame with rounded edges
+285	289	CAD	demos/office_v2_cad/shell.py	231	233	two sliding sashes on separate tracks
+290	291	GAP	-	-	-	fix: upstream uses a zero-thickness PlaneGeometry at z=cz (shell.ts:290-291); demos/office_v2_cad/shell.py:234 uses a 3 mm solid box, shifting the front face +1.5 mm and adding an outward back face
+292	292	GAP	-	-	-	limit: glTF 2.0 has no renderOrder field and demos/cad-glb/index.ts:134 only applies objectOverrides by bakeId, not part label; demos/office_v2_cad/shell.py:234 leaves glass renderOrder at 0
+293	293	GAP	-	-	-	fix: demos/office_v2_cad/index.py:71-91 does not write a physics table to scene-settings.json (demos/cad-glb/index.ts:140 reads settings.physics); window glass lacks physics:{type:'none'}
+294	294	CAD	demos/office_v2_cad/shell.py	234	234	append glass pane to slider parts
+295	295	NONE	-	-	-	
+296	297	SAME	demos/office_v2_cad/shell.py	235	235	vinyl sash lock on meeting stile
+298	299	NONE	-	-	-	
+300	307	CAD	demos/office_v2_cad/shell.py	238	243	window garden view plane with parallax and matched UV origin; num 1.2: 0.6 margin on both sides (shell.py:242); num 0.5: origin shifted by -vw/2, vh/2 (shell.py:243)
+308	308	GAP	-	-	-	fix: demos/office_v2_cad/index.py:71-91 does not write a physics table to scene-settings.json (demos/cad-glb/index.ts:140 reads settings.physics); window view lacks physics:{type:'none'}
+309	310	CAD	demos/office_v2_cad/shell.py	243	244	add view plane and shift slider group by height / 2
+311	316	CAD	demos/office_v2_cad/index.py	72	87	window parts castShadow=false and window-*-view receiveShadow=false via scene-settings shadows table
+317	318	SAME	demos/office_v2_cad/shell.py	244	244	return slider group
+319	319	NONE	-	-	-	
+320	322	CAD	demos/office_v2_cad/shell.py	303	303	loop over wall openings for door/window inserts
+323	323	SAME	demos/office_v2_cad/shell.py	72	72	opening v1 clamped to CEILING - 0.02 in _wall_def; width and height computed at shell.py:304,310
+324	332	CAD	demos/office_v2_cad/shell.py	304	310	place door + doorStop or slider window per opening
+333	335	NONE	-	-	-	
+336	344	CAD	demos/office_v2_cad/shell.py	266	292	ceiling and floor polygon slabs with matching interior plane height and metre UVs
+345	346	NONE	-	-	-	
+347	362	CAD	demos/office_v2_cad/shell.py	249	260	cached radial-gradient pot-halo additive material
+363	364	CAD	demos/office_v2_cad/shell.py	279	280	700x700 mm downward-facing ceiling-potlight-halo quad
+365	365	GAP	-	-	-	limit: glTF 2.0 has no renderOrder field and demos/cad-glb/index.ts:134 only applies objectOverrides by bakeId; demos/office_v2_cad/shell.py:280 leaves potlight halo renderOrder at 0
+366	366	GAP	-	-	-	fix: demos/office_v2_cad/index.py:71-91 does not write a physics table to scene-settings.json (demos/cad-glb/index.ts:140 reads settings.physics); potlight halos lack physics:{type:'none'}
+367	368	CAD	demos/office_v2_cad/shell.py	280	281	append halo mesh to ceiling parts
+369	370	NONE	-	-	-	
+371	376	CAD	demos/office_v2_cad/shell.py	270	275	4-inch LED wafer flange lathe profile; num 48: lathe segments, B-rep revolution has none
+377	377	NONE	-	-	-	
+378	384	CAD	demos/office_v2_cad/shell.py	266	268	ceiling slab and 5 soffit boxes
+385	385	CAD	demos/office_v2_cad/index.py	73	87	soffit-1..5 castShadow=false via scene-settings shadows table
+386	386	CAD	demos/office_v2_cad/shell.py	268	268	append soffit box to ceiling parts
+387	387	NONE	-	-	-	
+388	392	CAD	demos/office_v2_cad/shell.py	272	276	pot-light trim and lens containers and loop; num 40: circle segments, B-rep cylinder has none
+393	393	SAME	demos/office_v2_cad/shell.py	52	53	pot_height returns SOFFIT inside soffit boxes else CEILING
+394	401	CAD	demos/office_v2_cad/shell.py	274	281	place pot trims, lit/unlit lenses, and halos; num 0.0024: cylinder bottom face is (y - 0.0013) - 0.0022/2 = y - 0.0024 (shell.py:276)
+402	402	NONE	-	-	-	
+403	403	CAD	demos/office_v2_cad/shell.py	283	283	pot-lenses-off compound mesh
+404	404	CAD	demos/office_v2_cad/index.py	73	87	pot-lenses-off castShadow=false via scene-settings shadows table
+405	406	CAD	demos/office_v2_cad/shell.py	283	284	pot-trims compound mesh
+407	407	CAD	demos/office_v2_cad/index.py	73	87	pot-trims castShadow=false via scene-settings shadows table
+408	408	CAD	demos/office_v2_cad/shell.py	285	285	pot-lenses compound mesh
+409	409	CAD	demos/office_v2_cad/index.py	73	87	pot-lenses castShadow=false via scene-settings shadows table
+410	410	GAP	-	-	-	fix: demos/office_v2_cad/index.py:71-91 does not write a physics table to scene-settings.json (demos/cad-glb/index.ts:140 reads settings.physics); pot-lenses lacks physics:{type:'none'}
+411	413	CAD	demos/office_v2_cad/shell.py	284	286	return ceiling compound
+414	414	NONE	-	-	-	
+415	417	CAD	demos/office_v2_cad/shell.py	289	292	floor slab with top face at y=0
+418	418	CAD	demos/office_v2_cad/index.py	73	87	floor castShadow=false via scene-settings shadows table
+419	421	SAME	demos/office_v2_cad/shell.py	292	292	label and return floor
+422	422	NONE	-	-	-	
+423	431	SAME	demos/office_v2_cad/shell.py	295	311	build_shell walls, slabs, inserts, and trim
+432	440	SAME	demos/office_v2_cad/shell.py	313	320	white painted door jamb liners; num 0.02: o.v1 already clamped to CEILING - 0.02 in _wall_def (shell.py:72)
+441	441	NONE	-	-	-	
+442	442	SAME	demos/office_v2_cad/shell.py	322	322	wall 1 thicker step west of x=-1.72
+443	444	SAME	demos/office_v2_cad/shell.py	323	323	return walls, ceiling, floor

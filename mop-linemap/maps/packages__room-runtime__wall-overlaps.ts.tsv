@@ -1,0 +1,11 @@
+1	5	NONE	-	-	-	
+6	7	GAP	-	-	-	fix: upstream defines 1e-5 m coincidence tolerance EPSILON and 2D orientation predicate side() for wall-slab overlap auditing; neither packages/room_runtime_cad/walls.py:68-152 nor demos/cad-glb/index.ts:155-182 implements or calls wall-overlap detection
+8	8	NONE	-	-	-	
+9	16	GAP	-	-	-	fix: upstream overlapArea() rejects non-overlapping bounds, non-same-facing normals (dot < 0.999999), and non-coplanar vertices (dist > 1e-5 m) then projects triangles to dominant 2D axes; packages/room_runtime_cad/walls.py:68-152 and demos/cad-glb/index.ts:155-182 do not detect coincident wall-slab faces
+17	28	GAP	-	-	-	fix: upstream overlapArea() clips projected triangle a against b via Sutherland-Hodgman and divides 2D shoelace area by |n[axis]| for 3D overlap area; packages/room_runtime_cad/walls.py:68-152 and demos/cad-glb/index.ts:155-182 do not compute slab overlap areas
+29	34	NONE	-	-	-	
+35	48	GAP	-	-	-	fix: upstream stabilizeWallOverlaps() collects 'slab' mesh triangles, world normals, plane distances, EPSILON-expanded bounds, and interior front-face flags; packages/room_runtime_cad/walls.py:114-121 builds overlapping slabs (ext=0.3) without auditing them and demos/cad-glb/index.ts:172-182 never calls stabilizeWallOverlaps
+49	57	GAP	-	-	-	fix: upstream checks cross-mesh slab triangle pairs for overlapArea >= 1e-6 m^2, marks affected triangles, and sums per-wall-pair WallOverlap areas; packages/room_runtime_cad/walls.py:107-152 and demos/cad-glb/index.ts:172-182 perform no overlap audit or report accumulation
+58	77	GAP	-	-	-	limit: glTF 2.0 / GLB material schema has no polygonOffset, polygonOffsetFactor, or polygonOffsetUnits fields to depth-bias coincident coplanar slab triangles (priority = index+1 + front*N) while keeping both surfaces for dollhouse cutaway; packages/room_runtime_cad/walls.py:114-121 leaves overlapping slabs coplanar and demos/cad-glb/index.ts:172-182 does not call stabilizeWallOverlaps in the viewer
+78	78	GAP	-	-	-	fix: upstream returns WallOverlap[] sorted by descending area; packages/room_runtime_cad/walls.py:107-152 and demos/cad-glb/index.ts:172-182 do not compute or return overlap reports
+79	79	NONE	-	-	-	

@@ -1,0 +1,56 @@
+1	15	NONE	-	-	-	
+16	18	SAME	demos/office_v2_cad/index.py	98	119	discover parts/*.py and items/*.py modules
+19	20	NONE	-	-	-	
+21	22	GAP	-	-	-	limit: static GLB and scene-settings.json have no runtime URL query overrides; demos/cad-glb/index.ts only reads ?nobatch, ignoring ?tm/?shadow/?hemi/?pot/?pang/?pen/?srad/?shadows/?norect/?win/?exp/?nobloom/?fullao/?env
+23	24	NONE	-	-	-	
+25	25	SAME	demos/office_v2_cad/index.py	30	30	SHADOWED pot light index set (0, 2, 4, 8, 9)
+26	26	NONE	-	-	-	
+27	27	GAP	-	-	-	limit: static GLB and scene-settings.json have no runtime URL query flags; demos/office_v2_cad/index.py:38 emits only SHADOWED pots and never supports ?alllights
+28	28	NONE	-	-	-	
+29	34	CAD	demos/office_v2_cad/index.py	36	36	base_lights HemisphereLight('#9a9ea6', '#f0dcc0', 0.8)
+35	35	SAME	demos/office_v2_cad/index.py	38	39	iterate pot lights
+36	36	GAP	-	-	-	limit: static scene-settings.json has no runtime URL query flags; demos/office_v2_cad/index.py:38 loops over SHADOWED only and ignores ?allpots
+37	39	NONE	-	-	-	
+40	40	SAME	demos/office_v2_cad/index.py	38	38	emit only SHADOWED pot lights in default mode
+41	41	SAME	demos/office_v2_cad/shell.py	52	53	pot_height returns SOFFIT inside soffit boxes else CEILING
+42	43	NONE	-	-	-	
+44	46	CAD	demos/office_v2_cad/index.py	41	42	SpotLight('#fff0de', 16, 0, rad(84), 1, 2) position and target
+47	49	CAD	demos/office_v2_cad/index.py	37	38	shadowed pot castShadow=true and shadow mapSize 1024x1024
+50	50	GAP	-	-	-	limit: scene-settings.json and demos/cad-glb/index.ts:46 have no shadow.focus field; upstream sets spot.shadow.focus=0.72, demos/office_v2_cad/index.py:37 leaves Three.js default 1
+51	59	CAD	demos/office_v2_cad/index.py	37	37	spot shadow camera near/far, bias, normalBias, radius, blurSamples, and target
+60	60	NONE	-	-	-	
+61	61	VIEWER	demos/cad-glb/index.ts	142	142	called via apps/room-viewer/src/main.ts:155 -> demos/index.ts:3 -> demos/cad-glb/index.ts:98; initializes RectAreaLightUniformsLib
+62	68	CAD	demos/office_v2_cad/index.py	44	48	east window RectAreaLights ('#e6efff', 3.5) with matching position and lookAt
+69	70	SAME	demos/office_v2_cad/index.py	49	49	return base lights list
+71	71	NONE	-	-	-	
+72	73	SAME	demos/office_v2_cad/index.py	114	116	build_office entry point; textures load synchronously on demand; num 7: TS type literal 'october-7', default is None
+74	78	CAD	demos/office_v2_cad/index.py	116	120	build_shell, base_lights, and assemble office-v2 room compound
+79	79	NONE	-	-	-	
+80	82	SAME	demos/office_v2_cad/index.py	117	118	PartContext revision and walls
+83	91	SAME	demos/office_v2_cad/parts/types.py	45	52	PartContext.on_wall and attach_to_wall
+92	97	SAME	demos/office_v2_cad/index.py	117	118	PartContext materials, office palette, ceiling, soffits, inside_room
+98	98	NONE	-	-	-	
+99	99	GAP	-	-	-	limit: static scene-settings.json has no runtime URL query flags; demos/office_v2_cad/parts/types.py:54-58 keeps lights with keep=True matching default behavior, but ignores ?nopartlights and ?alllights
+100	101	NONE	-	-	-	
+102	104	SAME	demos/office_v2_cad/index.py	96	100	parts/items include filters via OFFICE_PARTS and OFFICE_ITEMS env vars
+105	105	GAP	-	-	-	fix: demos/office_v2_cad/index.py:96-101 supports OFFICE_PARTS and OFFICE_ITEMS include filters, but has no exclude filter matching ?hideItems
+106	112	SAME	demos/office_v2_cad/index.py	98	119	iterate parts and items modules skipping types and _-prefixed helpers
+113	113	GAP	-	-	-	fix: demos/office_v2_cad/index.py:100 filters items by OFFICE_ITEMS include list only and has no hideItems exclude check
+114	122	SAME	demos/office_v2_cad/index.py	102	111	import and build each module catching errors so one broken part does not fail the room
+123	124	NONE	-	-	-	
+125	131	CAD	packages/room_runtime_cad/materials.py	176	176	pbr() floors clearcoat_roughness at 0.05 whenever clearcoat is set
+132	142	GAP	-	-	-	fix: upstream computes tangents so anisotropy>0 works on indexed UV meshes; demos/office_v2_cad/items/_hd_gear_util.py:42 strips anisotropy unconditionally and demos/cad-glb/index.ts never calls computeTangents()
+143	144	NONE	-	-	-	
+145	146	VIEWER	demos/cad-glb/index.ts	242	243	called via apps/room-viewer/src/main.ts:155 -> demos/index.ts:3 -> demos/cad-glb/index.ts:98
+147	147	GAP	-	-	-	fix: upstream returns layout: scan for 2D layout mode; demos/office_v2_cad/index.py:124-130 never writes build/room.json that demos/cad-glb/index.ts:237,258 loads
+148	153	VIEWER	demos/cad-glb/index.ts	244	248	called via apps/room-viewer/src/main.ts:155,201 -> demos/index.ts:3 -> demos/cad-glb/index.ts:98,245-248; returns group, lights, and optimize()
+154	156	SAME	demos/office_v2_cad/index.py	84	85	walls, ceiling, and wallTop in scene-settings.json
+157	166	CAD	demos/office_v2_cad/index.py	78	82	exposure, bloom, toneMapping Neutral, VSMShadowMap, AO, and envSize/envBounces/envNeutral defaults
+167	167	GAP	-	-	-	limit: scene-settings.json walk.floor only stores a rasterized grid (demos/cad-glb/index.ts:85-94); demos/office_v2_cad/index.py:52-68 quantizes walkable to 0.1 m cells, differing from upstream continuous insideRoom by up to 0.05 m near walls
+168	169	SAME	demos/office_v2_cad/index.py	82	83	camera presets and environment center/intensity
+170	170	GAP	-	-	-	fix: upstream loadReference throws when no reference scan is distributed; demos/cad-glb/index.ts:259-260 returns an empty Group when /cad-glb/reference.* is absent
+171	171	SAME	demos/office_v2_cad/index.py	90	90	reference: False sets referenceAvailable to false via demos/cad-glb/index.ts:278
+172	172	GAP	-	-	-	fix: demos/cad-glb/index.ts:278 sets referenceKind to 'layout' when no reference file exists, whereas upstream returns 'scan'
+173	173	VIEWER	demos/cad-glb/index.ts	239	239	called via apps/room-viewer/src/main.ts:155 -> demos/index.ts:3 -> demos/cad-glb/index.ts:98; empty photos array
+174	176	NONE	-	-	-	
+177	177	SAME	demos/office_v2_cad/index.py	124	130	office_v2() entry point writes build/room.glb and build/scene-settings.json loaded by demos/cad-glb/index.ts:96-100
