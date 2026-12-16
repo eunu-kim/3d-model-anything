@@ -1,0 +1,19 @@
+[
+ {"name": "complete map", "fault": null, "up": ["import * as THREE from 'three';", "", "const r = 0.35;", "const g = new THREE.BoxGeometry(0.4, 1, r);"], "files": {"a.py": ["r = 0.35", "g = bd.Box(400, 1000, 1000 * r)"]}, "rows": [["1","2","NONE","-","-","-",""],["3","3","SAME","a.py","1","1",""],["4","4","CAD","a.py","2","2",""]]},
+ {"name": "line skipped", "fault": "starts at 3, 2 expected", "up": ["", "const a = 5;", ""], "files": {}, "rows": [["1","1","NONE","-","-","-",""],["3","3","NONE","-","-","-",""]]},
+ {"name": "end missing", "fault": "map ends at line 1", "up": ["", "const a = 5;"], "files": {}, "rows": [["1","1","NONE","-","-","-",""]]},
+ {"name": "code called NONE", "fault": "line 1 is code", "up": ["const a = 5;"], "files": {}, "rows": [["1","1","NONE","-","-","-",""]]},
+ {"name": "type members are NONE", "fault": null, "up": ["export interface P {", "  color?: string; // hex", "  size: number;", "}"], "files": {}, "rows": [["1","4","NONE","-","-","-",""]]},
+ {"name": "three.js called SAME", "fault": "has three.js", "up": ["m = new THREE.Mesh(g);"], "files": {"a.py": ["m = mesh(g)"]}, "rows": [["1","1","SAME","a.py","1","1",""]]},
+ {"name": "value changed", "fault": "upstream value 0.35", "up": ["const r = 0.35;"], "files": {"a.py": ["r = 0.3"]}, "rows": [["1","1","SAME","a.py","1","1",""]]},
+ {"name": "value explained", "fault": null, "up": ["sphere(0.3, 24);"], "files": {"a.py": ["sphere(0.3)"]}, "rows": [["1","1","SAME","a.py","1","1","num 24: segment count, a B-rep sphere has none"]]},
+ {"name": "value only in a CAD comment", "fault": "upstream value 0.35", "up": ["const r = 0.35;"], "files": {"a.py": ["r = x  # 0.35"]}, "rows": [["1","1","SAME","a.py","1","1",""]]},
+ {"name": "metres to millimetres", "fault": null, "up": ["const r = 0.35;"], "files": {"a.py": ["r = 350"]}, "rows": [["1","1","SAME","a.py","1","1",""]]},
+ {"name": "color changed", "fault": "upstream color #6b4a32", "up": ["const c = '#6b4a32';"], "files": {"a.py": ["c = '#ffffff'"]}, "rows": [["1","1","SAME","a.py","1","1",""]]},
+ {"name": "CAD line does not exist", "fault": "has no lines 4-5", "up": ["f(3);"], "files": {"a.py": ["f(3)"]}, "rows": [["1","1","SAME","a.py","4","5",""]]},
+ {"name": "CAD file does not exist", "fault": "no file b.py", "up": ["f(3);"], "files": {}, "rows": [["1","1","SAME","b.py","1","1",""]]},
+ {"name": "GAP without words", "fault": "note must start with", "up": ["f(3);"], "files": {}, "rows": [["1","1","GAP","-","-","-","missing"]]},
+ {"name": "GAP said", "fault": null, "up": ["f(3);"], "files": {}, "rows": [["1","1","GAP","-","-","-","fix: the call f has no counterpart in CAD"]]},
+ {"name": "one row for a whole file", "fault": "25 at most", "up": ["a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);","a(3);"], "files": {"a.py": ["a(3)"]}, "rows": [["1","26","SAME","a.py","1","1",""]]},
+ {"name": "VIEWER names a python file", "fault": "names a viewer .ts file", "up": ["new THREE.Scene();"], "files": {"a.py": ["x = 1"]}, "rows": [["1","1","VIEWER","a.py","1","1",""]]}
+]
